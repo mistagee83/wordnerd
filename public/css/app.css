@@ -52,10 +52,19 @@ body.teacher { background: var(--board); background-attachment: fixed; }
 
 /* ---------- dashboard ---------- */
 .dash {
-  display: grid; grid-template-columns: 150px minmax(0, 1fr) 150px; grid-template-areas: 'top top top' 'left panel right' 'name name name';
+  display: grid; grid-template-columns: 150px minmax(0, 1fr) 150px; grid-template-areas: 'top top top' 'left panel right';
   gap: 0 14px; max-width: 1240px; margin: 0 auto; padding: 0 var(--wn-space) 28px;
 }
-.dash-top { grid-area: top; display: flex; justify-content: center; }
+.dash-top { grid-area: top; display: flex; justify-content: center; position: relative; }
+/* The Hub's account menu (2026-11-30, ./js/hub/account-menu.js): always in the top right corner. */
+.dash-account { position: absolute; top: 12px; right: 0; z-index: 30; display: flex; align-items: center; gap: 8px; }
+/* the credit balance next to the avatar (link: get more on the Hub) */
+.dash-credits {
+  display: inline-flex; align-items: baseline; gap: 4px; padding: 6px 12px; border-radius: 999px; white-space: nowrap;
+  background: var(--wood); border: 2px solid var(--wn-wood-line); color: var(--wn-amber-500); text-decoration: none; font-size: .92rem;
+}
+.dash-credits strong { color: #fff3d6; }
+.dash-credits:hover, .dash-credits:focus-visible { border-color: var(--wn-amber-500); }
 .dash-logo {
   display: block; padding: 14px 44px 10px; margin-bottom: -8px; border-radius: 0 0 22px 22px; background: var(--wood);
   border: 2px solid var(--wn-wood-line); border-top: 0; box-shadow: 0 6px 0 rgb(0 0 0 / .3); position: relative; z-index: 2;
@@ -81,25 +90,11 @@ body.teacher { background: var(--board); background-attachment: fixed; }
 }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .panel-title { margin: 0; font-size: 1.6rem; }
-.namebar {
-  grid-area: name; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 18px auto 0; padding: 10px 20px;
-  max-width: 720px; width: 100%; border-radius: 16px; background: var(--wood); border: 2px solid var(--wn-wood-line); box-shadow: 0 6px 0 rgb(0 0 0 / .3);
-}
-.avatar { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: var(--c-bg-deep); color: var(--wn-amber-500); font-weight: 600; border: 2px solid var(--wn-amber-500); }
-/* The Hub avatar image (2026-11-25): same circle and amber ring, so green avatars stand out on the dark bar. */
-img.avatar { display: block; box-sizing: border-box; object-fit: cover; background: none; }
-.who { display: grid; flex: 1 1 160px; min-width: 0; }
-.who-name { color: #fff3d6; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.who-credits { color: var(--wn-amber-500); font-size: .92rem; }
 
 @media (max-width: 899px) {
-  .dash { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'top' 'name' 'panel'; padding-bottom: 96px; }
+  .dash { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'top' 'panel'; padding-bottom: 96px; }
   .dash-logo { padding: 10px 26px 8px; }
   .dash-logo img { width: min(220px, 55vw); }
-  .namebar { margin-top: 18px; padding: 8px 12px; gap: 8px; flex-wrap: nowrap; }
-  .namebar .btn-small { padding: 6px 10px; white-space: nowrap; }
-  .namebar .link-btn { white-space: nowrap; font-size: .9rem; }
-  .avatar { width: 34px; height: 34px; }
   .panel { margin-top: 14px; min-height: 0; padding: 22px 14px; border-width: 6px; }
   /* the four tabs become one bar at the bottom of the screen */
   .tabs { position: fixed; bottom: 0; z-index: 20; flex-direction: row; gap: 4px; padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); background: var(--wood); border-top: 2px solid var(--wn-wood-line); }
@@ -109,6 +104,13 @@ img.avatar { display: block; box-sizing: border-box; object-fit: cover; backgrou
   .tab .icon { width: 26px; height: 26px; }
   .tab.is-active { background: rgb(0 0 0 / .2); outline: 0; }
   .tab:hover { transform: none; }
+}
+/* phone: the logo moves left so the centred wooden sign and the account menu never overlap */
+@media (max-width: 480px) {
+  .dash-top { justify-content: flex-start; }
+  .dash-logo { padding: 8px 16px 6px; }
+  .dash-logo img { width: min(180px, 44vw); }
+  .dash-credits { padding: 5px 10px; font-size: .85rem; }
 }
 
 /* ---------- My lists ---------- */

@@ -309,14 +309,14 @@ shared one).
   Lexend for everything else. Luckiest Guy has capitals only and no Latin Extended-A letters (ő, ű…), so any
   text a teacher or the analysis writes (list titles, words, prompts) stays in Lexend.
 - **Dashboard modelled on the old one** (`reference/screens/dashboard-empty.jpg`, `dictionary.png`): main panel in
-  the middle, wooden tabs on both sides, name bar at the bottom.
+  the middle, wooden tabs on both sides, credits and the account menu top right.
 
   | Old | New |
   |---|---|
   | My dictionary: word list \| word groups \| game picker + "Load exercise" | **My lists**: list editor \| the teacher's lists \| games + settings + "Open a room" |
   | My statistics | **Results**: live monitor; History (Hub pass) |
   | Exercise map, Rewards, Skills, Shop, My room (the old avatar room) | gone; in their place **New list** (upload) and **Rooms** |
-  | Name bar: player name, level, XP bar, basket | teacher name, credit balance, "Get credits" (→ Hub `/account`) |
+  | Name bar: player name, level, XP bar, basket | top right: credit balance (→ Hub `/account`) + account menu (name, e-mail, Sign out) |
 
 - The old character (Word Nerd figure) is optional decoration at most (empty states, loading).
 - Modern, phone-first translation: textures as small repeating images or CSS, side tabs become a bottom bar on
@@ -333,9 +333,12 @@ e-mail, the e-mail sign-up works here too), and before the dashboard shows, the 
 against the Hub's `settings/legal`; signed out, a short card with Sign in / Create account, the modal opens on
 load; one click from the Hub with `#sso=`. The dashboard follows the
 old layout: logo plank on top, wooden tabs **My lists**, **New list** (left) and **Rooms**, **Results** (right)
-around the central panel, the name bar below with the live credit balance (the Hub's `users/{uid}` read directly,
-the price from `settings/credits`) and "Get credits" (Hub `/account`). Under 900 px the four tabs become a bottom
-bar. Views: My lists (cards), New list (paste or file, level, translation language – remembered –, number of words,
+around the central panel. In the top right corner (2026-11-30, the former name bar at the bottom moved there): the
+live credit balance as a link to the Hub `/account` ("Get credits"; the Hub's `users/{uid}` read directly, the price
+from `settings/credits`), then the account menu. Under 900 px the four tabs become a bottom
+bar. The Hub's shared account menu (2026-11-30, `public/js/hub/account-menu.js`) sits in the top right corner: the
+avatar (`users/{uid}.avatar`, live), the Hub account and settings, and the only "Sign out" (unsaved list changes
+are confirmed first), which ends on the landing page `/`. Views: My lists (cards), New list (paste or file, level, translation language – remembered –, number of words,
 title, focus, the price and the balance; about 30 s waiting screen), the list editor (words left, games right,
 sticky save bar, unsaved-changes guard, delete list), and a preview overlay for every game with its settings.
 Rooms (F4) and Results (F5) are described in section 9. Locally the page uses the emulators; `?live` uses the project.

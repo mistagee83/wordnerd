@@ -8,7 +8,7 @@ import { firebase, USE_EMULATORS } from './firebase.js';
 import { HUB_ACCOUNT_URL, publicBaseUrl } from './config.js';
 import { ONE_ACCOUNT_TEXT, authErrorText, hubAccountUrl, redeemSso, takeSsoCode } from './hub/sso.js';
 import { createAuthModal } from './hub/auth-modal.js';
-import { HUB_ORIGIN, avatarSrc } from './hub/avatar.js';
+import { mountAccountMenu } from './hub/account-menu.js';
 import { h, s } from './games/ui.js';
 import { settingsForm } from './games/settings.js';
 import { balance, costFor } from '/engines/hub/credits.js';
@@ -160,11 +160,12 @@ onAuthStateChanged(fb.auth, async (user) => {
   if (next && !(await guard(next))) next = null;
   if (next && fb.auth.currentUser?.uid !== next.uid) return; // a newer auth change is on its way
   unsubUser(); unsubPrice();
+  if (account && account.uid !== next?.uid) { account.menu.destroy(); account = null; }
   S.user = next;
   S.lists = null; S.list = null; S.draft = null; S.dirty = false; S.avatar = null;
   if (S.user) {
     unsubUser = onSnapshot(doc(fb.db, 'users', S.user.uid), (snap) => {
-      S.credits = balance(snap.data()?.credits); S.avatar = snap.data()?.avatar ?? null; renderNamebar(); renderPanelIfNew();
+      S.credits = balance(snap.data()?.credits); S.avatar = snap.data()?.avatar ?? null; account?.menu.setAvatar(S.avatar); renderNamebar(); renderPanelIfNew();
     },
       () => { S.credits = null; renderNamebar(); });
     unsubPrice = onSnapshot(doc(fb.db, 'settings', 'credits'), (snap) => { S.price = costFor(snap.data()?.prices, 'wordnerd', 'analyze'); renderPanelIfNew(); },
@@ -272,33 +273,47 @@ function renderTabs() { $tabsRight?.replaceChildren(tab('rooms', 'Rooms'), tab('
 let $panel = null;
 function dashboard() {
   $panel = h('main', { class: 'panel', id: 'panel' }, panelContent());
-  $namebar = h('footer', { class: 'namebar' }, namebarContent());
   return h('div', { class: 'dash' },
-    h('header', { class: 'dash-top' }, h('a', { href: '#lists', class: 'dash-logo' }, h('img', { src: LOGO, alt: 'WordNerd' }))),
+    h('header', { class: 'dash-top' }, h('a', { href: '#lists', class: 'dash-logo' }, h('img', { src: LOGO, alt: 'WordNerd' })), accountSlot()),
     h('nav', { class: 'tabs tabs-left', 'aria-label': 'Lists' }, tab('lists', 'My lists'), tab('new', 'New list')),
     $panel,
-    $tabsRight = h('nav', { class: 'tabs tabs-right', 'aria-label': 'Rooms' }, tab('rooms', 'Rooms'), tab('results', 'Results')),
-    $namebar);
+    $tabsRight = h('nav', { class: 'tabs tabs-right', 'aria-label': 'Rooms' }, tab('rooms', 'Rooms'), tab('results', 'Results')));
+}
+// The Hub's shared account menu (2026-11-30; ./hub/account-menu.js, a copy of the Hub's shared/account-menu.js):
+// the avatar in the top right corner (users/{uid}.avatar, live; none = the initial), the teacher's name and
+// e-mail, the Hub account and settings, and the only "Sign out", which ends on the landing page (/). Unsaved
+// list changes are confirmed first. Made once per teacher; render() moves the same element into each new header.
+// Left of the avatar: the live credit balance, a link to the Hub for more (the former name bar at the bottom, 2026-11-30).
+let account = null; // { uid, slot, menu }
+function accountSlot() {
+  if (!account) {
+    $namebar = h('a', { class: 'dash-credits', href: hubAccountUrl({ returnTo: location.href.split('#')[0] }) || HUB_ACCOUNT_URL, title: 'Get credits' }, ...namebarContent());
+    const host = h('div');
+    const slot = h('div', { class: 'dash-account' }, $namebar, host);
+    const menu = mountAccountMenu(host, {
+      user: S.user,
+      avatar: S.avatar,
+      signOut: () => signOut(fb.auth),
+      landingUrl: '/',
+      beforeSignOut: () => {
+        if (S.dirty && !confirm('Leave without saving?')) return false;
+        S.dirty = false;
+        return true;
+      },
+    });
+    account = { uid: S.user.uid, slot, menu };
+  }
+  return account.slot;
 }
 function renderNamebar() { if ($namebar) $namebar.replaceChildren(...namebarContent()); }
 // the credit line on the New list page follows the live balance
 function renderPanelIfNew() { if (S.view === 'new' && !S.analyzing) renderPanel(); }
 
 function namebarContent() {
-  const u = S.user;
-  const name = u.displayName || u.email || 'Teacher';
-  const initials = name.replace(/@.*/, '').split(/[\s._-]+/).filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join('') || 'T';
   const c = S.credits;
-  const credits = c == null ? '…' : c.unlimited ? 'Unlimited credits' : plural(c.total, 'credit');
-  // The avatar chosen on the Hub (users/{uid}.avatar, image from the Hub); none or an unknown id = the initials.
-  const avatar = avatarSrc(S.avatar, HUB_ORIGIN);
-  return [
-    avatar ? h('img', { class: 'avatar', src: avatar, alt: '', width: '42', height: '42' })
-      : h('span', { class: 'avatar', 'aria-hidden': 'true' }, initials),
-    h('span', { class: 'who' }, h('span', { class: 'who-name' }, name), h('span', { class: 'who-credits' }, credits)),
-    h('a', { class: 'btn btn-small', href: hubAccountUrl({ returnTo: location.href.split('#')[0] }) || HUB_ACCOUNT_URL }, 'Get credits'),
-    h('button', { class: 'link-btn', type: 'button', onclick: () => { if (!S.dirty || confirm('Leave without saving?')) { S.dirty = false; signOut(fb.auth); } } }, 'Sign out'),
-  ];
+  if (c == null) return ['…'];
+  if (c.unlimited) return ['Unlimited credits'];
+  return [h('strong', {}, String(c.total)), ` ${c.total === 1 ? 'credit' : 'credits'}`];
 }
 
 function panelContent() {
