@@ -298,8 +298,8 @@ through `wnGetRoom` (no client rules, nothing to change in the Hub's rules).
 
 ## 10. Brand and UI (decided 2026-11-21)
 
-WordNerd keeps its own look, not the Hub design system (apps have their own brand; only the sign-in panel text and
-structure are shared with the Hub).
+WordNerd keeps its own look, not the Hub design system (apps have their own brand; the sign-in modal is the Hub's
+shared one).
 
 - **Logo as it is:** `public/img/brand/WordNerd_logo.png` (flat) and `_bump.png` (embossed); vector sources in
   `design/brand-source/` (`.ai`, `.eps`). Never redraw or recolour. An SVG export is still to do.
@@ -327,8 +327,11 @@ structure are shared with the Hub).
 
 ### Teacher page (F3)
 
-`public/teacher.html` + `public/js/teacher.js`. Sign-in as in the other Hub apps (Google, e-mail and password,
-forgotten password, "Create your account" on the Hub, one click from the Hub with `#sso=`). The dashboard follows the
+`public/teacher.html` + `public/js/teacher.js`. Sign-in with the Hub's shared sign-in modal
+(2026-11-30; `public/js/hub/auth-modal.js`, copied by `npm run sync:hub`): Sign in / Create account (Google or
+e-mail, the e-mail sign-up works here too), and before the dashboard shows, the consent check (`modal.guard`)
+against the Hub's `settings/legal`; signed out, a short card with Sign in / Create account, the modal opens on
+load; one click from the Hub with `#sso=`. The dashboard follows the
 old layout: logo plank on top, wooden tabs **My lists**, **New list** (left) and **Rooms**, **Results** (right)
 around the central panel, the name bar below with the live credit balance (the Hub's `users/{uid}` read directly,
 the price from `settings/credits`) and "Get credits" (Hub `/account`). Under 900 px the four tabs become a bottom

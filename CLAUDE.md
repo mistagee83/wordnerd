@@ -87,7 +87,8 @@ games from it deterministically, shared with students through a code. One app un
 - Static dev server: `npm run serve` (http://localhost:5174; serves `public/` and `/engines/`)
 - Teacher page locally: start the emulators (`firebase emulators:start --only auth,firestore,functions`, after
   `npm run sync:engines`; the mock model answers), `npm run serve`, open http://localhost:5174/teacher.html and use
-  "Emulator: sign in as the test teacher" (50 credits via `wnDevSeed`). `?live` makes a local page use the real
+  "Emulator: sign in as the test teacher" (50 credits via `wnDevSeed`; the `@wordnerd.test` teacher skips the
+  shared modal's consent step on the emulators). `?live` makes a local page use the real
   project instead of the emulators.
 - Student page locally: http://localhost:5174/play (or `/play?code=XXXXXX`); open a room from a list on the teacher
   page first. The local server serves `/play` and `/teacher` like Cloudflare Pages (no `.html`).

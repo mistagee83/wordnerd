@@ -2,14 +2,12 @@
 // WordNerd layout (wooden tabs around a central panel, name bar below), new list (upload + analysis),
 // the library of lists, the list editor with game previews. Rooms and results come in F4/F5.
 // Plain DOM (h()), no framework. Every server call goes through the wn* callables.
-import {
-  onAuthStateChanged, signInWithPopup, signInWithRedirect, GoogleAuthProvider, signOut,
-  signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithCustomToken,
-} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js';
-import { doc, onSnapshot } from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js';
+import * as fa from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js';
+import { doc, getDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js';
 import { firebase, USE_EMULATORS } from './firebase.js';
 import { HUB_ACCOUNT_URL, publicBaseUrl } from './config.js';
-import { ONE_ACCOUNT_TEXT, authErrorText, isEmail, hubAccountUrl, redeemSso, takeSsoCode } from './hub/sso.js';
+import { ONE_ACCOUNT_TEXT, authErrorText, hubAccountUrl, redeemSso, takeSsoCode } from './hub/sso.js';
+import { createAuthModal } from './hub/auth-modal.js';
 import { HUB_ORIGIN, avatarSrc } from './hub/avatar.js';
 import { h, s } from './games/ui.js';
 import { settingsForm } from './games/settings.js';
@@ -106,7 +104,7 @@ const S = {
   form: null, // new-list form state
   analyzing: false,
 };
-const SI = { email: '', busy: false };
+const SI = { busy: false }; // the emulator test-teacher button only; the modal has its own state
 // rooms (F4)
 let roomTimer = null;
 S.rooms = null;
@@ -118,17 +116,15 @@ const langName = (code) => SUPPORT_LANGS[code] ?? code;
 const fmtDate = (ms) => (ms ? new Date(ms).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '');
 
 // ---------------------------------------------------------------------------------------------------
-// auth
-const REDIRECT_INSTEAD = ['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment'];
-async function googleSignIn() {
-  const provider = new GoogleAuthProvider();
-  provider.setCustomParameters({ prompt: 'select_account' });
-  try { return await signInWithPopup(fb.auth, provider); } catch (err) {
-    if (REDIRECT_INSTEAD.includes(err.code)) return signInWithRedirect(fb.auth, provider);
-    if (err.code === 'auth/popup-closed-by-user' || err.code === 'auth/cancelled-popup-request') return null;
-    throw err;
-  }
-}
+// auth: the Hub's shared sign-in modal (Sign in / Create account, consent check before the teacher UI shows)
+const { onAuthStateChanged, signOut, signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithCustomToken } = fa;
+const readDoc = async (path) => { const d = await getDoc(doc(fb.db, path)); return d.exists() ? d.data() : null; };
+const modal = createAuthModal({
+  app: 'wordnerd', auth: fb.auth, fa, call: (name, data) => fb.call(name, data),
+  readUser: (uid) => readDoc(`users/${uid}`), readLegal: () => readDoc('settings/legal'),
+});
+// The emulators run only WordNerd's functions (no Hub acceptConsent), so the local test teacher skips the consent step.
+const guard = (u) => (USE_EMULATORS && /@wordnerd\.test$/.test(u?.email ?? '') ? Promise.resolve(true) : modal.guard(u));
 async function signInStep(fn) {
   SI.busy = true; S.error = ''; S.note = ''; render();
   try { await fn(); } catch (err) { S.error = authErrorText(err); }
@@ -156,10 +152,15 @@ async function testTeacherSignIn() {
 
 let unsubUser = () => {};
 let unsubPrice = () => {};
+let autoOpened = false; // the sign-in page opens the modal by itself once, on load
 onAuthStateChanged(fb.auth, async (user) => {
   if (!user && ssoPending && await ssoPending) return; // the Hub link is signing the teacher in
+  let next = user && !user.isAnonymous ? user : null;
+  // consent check before the teacher UI (false: signed out or declined; the modal has signed out already)
+  if (next && !(await guard(next))) next = null;
+  if (next && fb.auth.currentUser?.uid !== next.uid) return; // a newer auth change is on its way
   unsubUser(); unsubPrice();
-  S.user = user && !user.isAnonymous ? user : null;
+  S.user = next;
   S.lists = null; S.list = null; S.draft = null; S.dirty = false; S.avatar = null;
   if (S.user) {
     unsubUser = onSnapshot(doc(fb.db, 'users', S.user.uid), (snap) => {
@@ -169,7 +170,10 @@ onAuthStateChanged(fb.auth, async (user) => {
     unsubPrice = onSnapshot(doc(fb.db, 'settings', 'credits'), (snap) => { S.price = costFor(snap.data()?.prices, 'wordnerd', 'analyze'); renderPanelIfNew(); },
       () => { S.price = null; });
     route();
-  } else render();
+  } else {
+    render();
+    if (!autoOpened) { autoOpened = true; modal.open({ mode: new URLSearchParams(location.search).has('signup') ? 'signup' : 'signin' }); }
+  }
 });
 
 // ---------------------------------------------------------------------------------------------------
@@ -229,44 +233,18 @@ function render() {
 function errorLine() { return S.error ? h('p', { class: 'msg msg-error', role: 'alert' }, S.error) : null; }
 function noteLine() { return S.note ? h('p', { class: 'msg msg-note', role: 'status' }, S.note) : null; }
 
-// The sign-in page: the same structure and text as the other apps of the Hub.
+// The sign-in page (signed out): a short card; the Hub's shared modal does the signing in.
 function signInView() {
-  const signup = hubAccountUrl({ signup: true, returnTo: `${location.origin}${location.pathname}` });
-  const emailForm = h('form', { class: 'signin-form', novalidate: true, onsubmit: (e) => {
-    e.preventDefault();
-    const email = e.target.email.value.trim();
-    const password = e.target.password.value;
-    SI.email = email;
-    signInStep(async () => {
-      if (!isEmail(email)) throw { code: 'auth/invalid-email' };
-      if (!password) throw { code: 'auth/missing-password' };
-      await signInWithEmailAndPassword(fb.auth, email, password);
-    });
-  } },
-  h('label', { class: 'field' }, 'Email', h('input', { type: 'email', name: 'email', autocomplete: 'email', inputmode: 'email', required: true, value: SI.email })),
-  h('label', { class: 'field' }, 'Password', h('input', { type: 'password', name: 'password', autocomplete: 'current-password', required: true })),
-  h('button', { class: 'btn btn-wide', disabled: SI.busy }, 'Sign in'));
-  const reset = () => {
-    const email = emailForm.email.value.trim();
-    SI.email = email;
-    if (!isEmail(email)) { S.error = 'Type your email above, then click "Forgot your password?" again.'; render(); return; }
-    signInStep(async () => {
-      try { await sendPasswordResetEmail(fb.auth, email); } catch (err) { if (err?.code !== 'auth/user-not-found') throw err; }
-      S.note = `If ${email} has an account, a reset link is on its way.`;
-    });
-  };
   return h('div', { class: 'signin' },
     h('img', { src: LOGO, alt: 'WordNerd', class: 'signin-logo' }),
     h('div', { class: 'signin-card' },
       h('p', { class: 'eyebrow' }, 'WordNerd for teachers'),
       h('h1', {}, 'Sign in'),
-      h('p', { class: 'muted' }, ONE_ACCOUNT_TEXT),
+      h('p', { class: 'muted' }, `Sign in to make word lists and run game rooms. ${ONE_ACCOUNT_TEXT}`),
       errorLine(), noteLine(),
-      h('button', { class: 'btn btn-primary btn-wide', type: 'button', disabled: SI.busy, onclick: () => signInStep(googleSignIn) }, 'Continue with Google'),
-      h('p', { class: 'or' }, h('span', {}, 'or')),
-      emailForm,
-      h('p', { class: 'links' }, h('button', { class: 'link-btn', type: 'button', disabled: SI.busy, onclick: reset }, 'Forgot your password?')),
-      h('p', { class: 'links' }, 'New here? ', h('a', { href: signup }, 'Create your account'))),
+      h('div', { class: 'signin-actions' },
+        h('button', { class: 'btn btn-primary btn-wide', type: 'button', disabled: SI.busy, onclick: () => modal.open({ mode: 'signin' }) }, 'Sign in'),
+        h('button', { class: 'btn btn-wide', type: 'button', disabled: SI.busy, onclick: () => modal.open({ mode: 'signup' }) }, 'Create account'))),
     USE_EMULATORS ? h('button', { class: 'btn', type: 'button', onclick: () => signInStep(testTeacherSignIn) }, 'Emulator: sign in as the test teacher') : null,
     h('p', { class: 'links' }, h('a', { href: '/' }, 'WordNerd home')));
 }
