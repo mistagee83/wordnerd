@@ -604,3 +604,17 @@ eight games, name Bridge, the class goal, up to four pages and up to 40 words; s
 on real phones (András tries it).
 
 András tried it live on 2026-11-25 (room with a class goal and Bridge, on phones): everything works.
+
+## QR full screen, matching on phones (2026-11-30)
+
+András: the room's QR code should open big on a click; in Matching on phones students lose the selected word while
+they scroll down to the meanings.
+- Teacher room view: the QR code is a button ("Click to enlarge"); it opens a full-screen overlay with the QR code
+  (up to 820 px, fits the screen height) and the room code; a click anywhere or Escape closes it.
+- `dnd.js` (Matching and Gap fill): a press on a place used to drop the selected chip at once, so a swipe to scroll
+  that started on a meaning card counted as a wrong answer (a mistake, and the selection was lost). Now the place is
+  chosen on release only, if the finger moved at most 10 px and is still on that place; a cancelled touch (the
+  browser scrolling) changes nothing, also on a chip. Places and chips are not text-selectable (iOS long press).
+Checked in the browser preview at 375 px with touch pointer events: a cancelled swipe and a moving swipe on a card
+keep the selection with no mistake; a real tap drops (wrong: 1 mistake, right: matched); dragging still works.
+**Not checked**: the enlarged QR on screen (needs a signed-in teacher with an open room), a real phone.

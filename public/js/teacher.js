@@ -822,8 +822,8 @@ function loadQr() {
   });
   return qrLib;
 }
-function qrBox(url) {
-  const box = h('div', { class: 'qr', 'aria-label': `QR code for ${url}`, role: 'img' });
+function qrBox(url, cls = 'qr') {
+  const box = h('div', { class: cls, 'aria-label': `QR code for ${url}`, role: 'img' });
   loadQr().then((qrcode) => {
     const q = qrcode(0, 'M');
     q.addData(url);
@@ -831,6 +831,16 @@ function qrBox(url) {
     box.innerHTML = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
   }).catch(() => { box.textContent = 'QR code unavailable'; });
   return box;
+}
+// the QR code full screen, for the projector: a click anywhere or Escape closes it
+function openQrZoom(url, code) {
+  closeOverlay();
+  $overlay = h('div', { class: 'overlay qr-zoom', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Join QR code', onclick: closeOverlay },
+    qrBox(url, 'qr qr-big'),
+    h('p', { class: 'qr-zoom-code' }, fmtCode(code)),
+    h('p', { class: 'qr-zoom-hint' }, 'Click anywhere to close'));
+  document.body.append($overlay);
+  document.addEventListener('keydown', escClose);
 }
 
 const roomCard = (r) => h('li', {}, h('a', { href: `#room/${r.id}`, class: 'card' },
@@ -939,7 +949,8 @@ function roomView() {
         h('p', { class: 'join-label' }, 'with the code'),
         h('p', { class: 'join-code' }, fmtCode(room.code)),
         h('button', { type: 'button', class: 'btn btn-small', onclick: (e) => { navigator.clipboard?.writeText(url); e.currentTarget.textContent = 'Link copied'; } }, 'Copy the link')),
-      qrBox(url)) : null,
+      h('button', { type: 'button', class: 'qr-btn', 'aria-label': 'Show the QR code full screen', onclick: () => openQrZoom(url, room.code) },
+        qrBox(url), h('span', { class: 'qr-btn-hint' }, 'Click to enlarge'))) : null,
     teacherGoal(room.classProgress),
     h('div', { class: 'panel-head' }, h('h3', { class: 'section-title' }, `Students (${players.length})`),
       open ? h('span', { class: 'live', title: 'Refreshes every 5 seconds' }, 'Live') : null),

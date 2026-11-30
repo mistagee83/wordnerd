@@ -3,11 +3,13 @@
 // onDrop(chipEl, placeEl) returns true if the chip was accepted (the caller moves it in the DOM);
 // otherwise the floating copy flies back to where the chip came from.
 const DRAG_START_PX = 6;
+const TAP_SLOP_PX = 10; // a press on a place that moves further than this is a scroll, not a tap
 
 export function enableDnD(root, onDrop) {
   let press = null; // { chip, x, y, id }
   let drag = null; // { chip, ghost, dx, dy, over }
   let selected = null;
+  let placePress = null; // { place, x, y, id }: a press on a place while a chip is selected
 
   const placeAt = (x, y) => document.elementFromPoint(x, y)?.closest('[data-drop]') ?? null;
   const select = (chip) => {
@@ -24,12 +26,21 @@ export function enableDnD(root, onDrop) {
       e.preventDefault();
       return;
     }
+    // a place is only chosen on release, if the finger stayed put: a swipe that starts on a card scrolls the page
+    // and keeps the selected chip (the browser cancels the pointer when it scrolls)
     const place = e.target.closest('[data-drop]');
-    if (place && selected && root.contains(place)) {
-      const chipEl = selected;
-      select(null);
-      onDrop(chipEl, place);
-    }
+    placePress = place && selected && root.contains(place) ? { place, x: e.clientX, y: e.clientY, id: e.pointerId } : null;
+  }
+
+  function placeUp(e) {
+    if (!placePress || e.pointerId !== placePress.id) return;
+    const { place, x, y } = placePress;
+    placePress = null;
+    if (e.type !== 'pointerup' || !selected || Math.hypot(e.clientX - x, e.clientY - y) > TAP_SLOP_PX) return;
+    if (document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-drop]') !== place) return;
+    const chipEl = selected;
+    select(null);
+    onDrop(chipEl, place);
   }
 
   function startDrag(e) {
@@ -60,11 +71,12 @@ export function enableDnD(root, onDrop) {
   }
 
   function up(e) {
+    placeUp(e);
     if (!press || e.pointerId !== press.id) return;
     const { chip } = press;
     press = null;
-    if (!drag) { // a tap: select the chip (tap again to unselect)
-      select(selected === chip ? null : chip);
+    if (!drag) { // a tap: select the chip (tap again to unselect); a cancelled touch changes nothing
+      if (e.type === 'pointerup') select(selected === chip ? null : chip);
       return;
     }
     const { ghost, over, home } = drag;
