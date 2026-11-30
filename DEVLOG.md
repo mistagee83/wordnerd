@@ -618,3 +618,6 @@ they scroll down to the meanings.
 Checked in the browser preview at 375 px with touch pointer events: a cancelled swipe and a moving swipe on a card
 keep the selection with no mistake; a real tap drops (wrong: 1 mistake, right: matched); dragging still works.
 **Not checked**: the enlarged QR on screen (needs a signed-in teacher with an open room), a real phone.
+
+Live on 2026-11-30 (approved by András): `main` fast-forwarded to `2a72a79`; checked live: `dnd.js`, `teacher.js`,
+`app.css` and `games.css` serve the new code.
