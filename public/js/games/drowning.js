@@ -121,5 +121,20 @@ export function render(p, ctx = {}) {
 
   const el = h('div', { class: 'g-drowning' }, line, h('div', { class: 'dr-layout' }, svg,
     h('div', { class: 'dr-side' }, prompt, form, h('p', { class: 'dr-actions' }, startBtn, skipBtn))));
-  return { el, destroy: () => clearInterval(timer) };
+  // pause/resume (2026-12-02): the class goal celebration stops the game for a moment; the water must not rise
+  // meanwhile, so the paused time is taken out of the clock
+  let pausedAt = null;
+  const pause = () => {
+    if (pausedAt != null || input.disabled) return; // not running (before Start or after the end)
+    pausedAt = performance.now();
+    clearInterval(timer);
+  };
+  const resume = () => {
+    if (pausedAt == null) return;
+    t0 += performance.now() - pausedAt;
+    pausedAt = null;
+    timer = setInterval(tick, 100);
+    input.focus();
+  };
+  return { el, destroy: () => clearInterval(timer), pause, resume };
 }

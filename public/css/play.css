@@ -83,3 +83,20 @@ body.play {
 .confetti span { position: absolute; top: -12px; width: 8px; height: 12px; border-radius: 2px; opacity: 0; animation: confetti 2.4s ease-in var(--d) 2; }
 @keyframes confetti { 0% { transform: translate(0, 0) rotate(0); opacity: 1; } 100% { transform: translate(var(--x), 150px) rotate(540deg); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .confetti { display: none; } }
+
+/* class goal celebration (2026-12-02): over everything, the game behind it is paused */
+.cheer { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: var(--wn-space); overflow: hidden;
+  background: rgb(10 6 2 / .78); animation: cheer-in .25s ease-out; }
+.cheer .confetti span { animation: cheer-fall 3s ease-in var(--d) 3; width: 10px; height: 14px; }
+@keyframes cheer-fall { 0% { transform: translate(0, 0) rotate(0); opacity: 1; } 100% { transform: translate(var(--x), 105vh) rotate(720deg); opacity: .2; } }
+@keyframes cheer-in { from { opacity: 0; } to { opacity: 1; } }
+.cheer-card { position: relative; width: min(100%, 420px); padding: 24px 20px 20px; text-align: center; border-radius: var(--wn-radius-md);
+  border: 3px solid var(--c-ok); background: var(--c-panel); box-shadow: 0 18px 50px rgb(0 0 0 / .5); animation: cheer-pop .5s cubic-bezier(.2, 1.4, .4, 1); }
+@keyframes cheer-pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.cheer-stars { display: flex; justify-content: center; margin-bottom: 6px; }
+.cheer-title { margin: 0 0 8px; font: 1.9rem/1.1 var(--wn-font-display); letter-spacing: .03em; color: var(--c-ok); }
+.cheer-sub { margin: 0 0 14px; color: var(--c-text-muted); }
+.cheer-msg { margin: 0 0 18px; padding: 12px 14px; border-radius: var(--wn-radius-md); background: rgb(0 0 0 / .3); font-size: 1.15rem; font-weight: 700;
+  overflow-wrap: anywhere; }
+.cheer-from { display: block; margin-bottom: 4px; font-size: .8rem; font-weight: 400; letter-spacing: .05em; text-transform: uppercase; color: var(--wn-amber-500); }
+@media (prefers-reduced-motion: reduce) { .cheer, .cheer-card { animation: none; } }

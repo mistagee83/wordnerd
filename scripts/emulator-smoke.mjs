@@ -201,6 +201,21 @@ assert.equal(JSON.stringify(kidPlay.result).includes('Anna'), false); // the cla
 assert.equal((await call(kid1.token, { roomId, index: 0, result: { score: 9, max: 8, timeMs: 1 } }, 'wnSubmitResult')).reason, 'score');
 ok('a student plays: results checked, stars computed, best try kept, first-try misses kept; the class total grows by improvements only');
 
+// the class goal message (2026-12-02): only given once the goal is reached; the teacher sees it all along
+const msgRoom = await call(teacher.token, { listId, games: [{ type: 'bridge', settings: {} }], classGoal: { percent: 50, message: '  Hurray,  no homework! ' } }, 'wnCreateRoom');
+assert.equal((await call(teacher.token, { listId, games, classGoal: { percent: 50, message: 'x'.repeat(161) } }, 'wnCreateRoom')).reason, 'class-goal');
+const kidMsg = await signUp(true);
+await call(kidMsg.token, { code: msgRoom.result.code, nickname: 'Cleo' }, 'wnJoinRoom');
+const msgBefore = await call(kidMsg.token, { roomId: msgRoom.result.roomId }, 'wnPlayRoom');
+assert.deepEqual([msgBefore.result.classGoal.reached, msgBefore.result.classGoal.message], [false, null]);
+assert.equal(JSON.stringify(msgBefore.result).includes('homework'), false);
+const msgDone = await call(kidMsg.token, { roomId: msgRoom.result.roomId, index: 0, result: { score: 10, max: 10, timeMs: 50000, misses: {} } }, 'wnSubmitResult');
+assert.deepEqual([msgDone.result.classGoal.reached, msgDone.result.classGoal.message], [true, 'Hurray, no homework!']);
+assert.equal((await call(kidMsg.token, { roomId: msgRoom.result.roomId }, 'wnPlayRoom')).result.classGoal.message, 'Hurray, no homework!');
+assert.equal((await call(teacher.token, { roomId: msgRoom.result.roomId }, 'wnGetRoom')).result.room.classGoal.message, 'Hurray, no homework!');
+assert.deepEqual((await call(teacher.token, { roomId: msgRoom.result.roomId }, 'wnCloseRoom')).result, { ok: true }); // closed now, so the clean-up below deletes it with the first room
+ok('class goal message: refused when too long, hidden from students until the goal is reached, then on every phone');
+
 const view = await call(teacher.token, { roomId }, 'wnGetRoom');
 assert.equal(view.result.room.code, code);
 assert.equal(view.result.room.seed, undefined);
@@ -234,7 +249,7 @@ assert.equal((await getDoc(`wnCodes/${room2.code}`)).open, false);
 assert.deepEqual((await call(teacher.token, { now: t0 + 100 * DAY }, 'wnDevCleanup')).result, { expired: 0, deleted: 0 });
 // without it: the first room (closed at t0) goes at +36 days, the expired one (closed at +7 days) stays
 await setDoc(`users/${teacher.uid}`, { email: 'teacher@example.com', credits: { purchased: 10, purchasedExpiresAt: future } });
-assert.deepEqual((await call(teacher.token, { now: t0 + 36 * DAY }, 'wnDevCleanup')).result, { expired: 0, deleted: 1 });
+assert.deepEqual((await call(teacher.token, { now: t0 + 36 * DAY }, 'wnDevCleanup')).result, { expired: 0, deleted: 2 }); // the first room and the class goal message room
 assert.equal(await getDoc(`wnRooms/${roomId}`), null);
 assert.deepEqual(await listDocs(`wnRooms/${roomId}/players`), []);
 assert.deepEqual(await listDocs(`wnRooms/${roomId}/names`), []);

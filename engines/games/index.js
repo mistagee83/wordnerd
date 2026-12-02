@@ -17,6 +17,12 @@ export const GAME_IDS = Object.keys(GAMES);
 // one room differ, and every student gets the same puzzle for the same game.
 export const gameSeed = (roomSeed, gameIndex) => `${roomSeed}:${gameIndex}`;
 
+// Each try of a student gets its own mix (2026-12-02, András: students sitting side by side should not work on the
+// same words). The student's page draws a fresh `attempt` key for every start or "Play again"; the puzzle is still
+// a pure function of list + settings + seed. The server never rebuilds a puzzle: it checks the result's shape and
+// item ids only (checkResult), so any mix is valid.
+export const attemptSeed = (roomSeed, gameIndex, attempt) => `${gameSeed(roomSeed, gameIndex)}:${attempt}`;
+
 export function generateGame(type, list, settings, seed) {
   const g = GAMES[type];
   if (!g) return { ok: false, reason: `unknown game: ${type}` };

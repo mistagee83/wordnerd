@@ -5,7 +5,7 @@ import { onAuthStateChanged, signInAnonymously } from 'https://www.gstatic.com/f
 import { firebase } from './firebase.js';
 import { h } from './games/ui.js';
 import { starRow } from './stars.js';
-import { GAMES, generateGame, gameSeed } from '/engines/games/index.js';
+import { GAMES, generateGame, gameSeed, attemptSeed } from '/engines/games/index.js';
 import { normalizeCode, checkNickname, ROOM_LIMITS } from '/engines/rooms/rooms.js';
 import * as memory from './games/memory.js';
 import * as matching from './games/matching.js';
@@ -85,6 +85,7 @@ async function openRoom(roomId) {
   S.view = 'path';
   render();
   watchRoom();
+  maybeCelebrate();
 }
 
 // The teacher may close the room at any time (fixed 2026-11-21: a phone kept playing a closed room, its results
@@ -108,6 +109,7 @@ async function checkRoom() {
   } catch { return true; } // offline for a moment: keep playing, the result is checked when it is sent
   if (S.room.status !== 'open') { roomClosed(); return false; }
   if (S.view === 'path') render(); // fresh stars (e.g. the same student on another device)
+  maybeCelebrate(); // someone else's stars may have just reached the class goal
   return true;
 }
 
@@ -165,18 +167,12 @@ function joinView() {
       h('button', { class: 'btn btn-primary btn-wide', disabled: S.busy }, S.busy ? 'Joining…' : 'Join')));
 }
 
-// The class goal (2026-11-25): one bar with the class total; nobody else's stars. The first time a student sees it
-// reached, a short celebration plays (remembered per room on this device).
+// The class goal (2026-11-25): one bar with the class total; nobody else's stars.
 function classGoalBar() {
   const g = S.classGoal;
   if (!g || !g.goal) return null;
   const pct = Math.min(100, Math.round((g.stars / g.goal) * 100));
-  const key = `wn.goal.${S.room.id}`;
-  let seen = false;
-  try { seen = localStorage.getItem(key) === '1'; } catch { /* private mode */ }
-  const party = g.reached && !seen;
-  if (party) { try { localStorage.setItem(key, '1'); } catch { /* ignore */ } }
-  return h('section', { class: `goal${g.reached ? ' is-reached' : ''}`, 'aria-label': 'Class goal' },
+  return h('section',{ class: `goal${g.reached ? ' is-reached' : ''}`, 'aria-label': 'Class goal' },
     h('div', { class: 'goal-head' },
       h('span', { class: 'goal-title' }, g.reached ? 'Class goal reached!' : 'Class goal'),
       h('span', { class: 'goal-count' }, starRow(1, 1, 16), ` ${g.stars} / ${g.goal}`)),
@@ -184,8 +180,46 @@ function classGoalBar() {
       h('div', { class: 'goal-fill', style: { width: `${pct}%` } })),
     h('p', { class: 'goal-note' }, g.reached
       ? 'Well done, everyone! Keep playing: every star still counts.'
-      : `Collect stars together: the class needs ${g.goal - g.stars} more.`),
-    party ? confetti() : null);
+      : `Collect stars together: the class needs ${g.goal - g.stars} more.`));
+}
+
+// The celebration (2026-12-02, András): when the class reaches its goal, every phone stops for a moment, whatever
+// it is doing: a full-screen "Hurray" with the teacher's message, then the student plays on where they were. The
+// room is checked every 15 s (watchRoom), so all phones see it within about 15 s. Once per room on this device.
+let $cheer = null;
+function maybeCelebrate() {
+  const g = S.classGoal;
+  if (!g?.reached || $cheer || !S.room) return;
+  const key = `wn.goal.${S.room.id}`;
+  try { if (localStorage.getItem(key) === '1') return; localStorage.setItem(key, '1'); } catch { /* private mode: show it */ }
+  const running = S.view === 'game' && S.game && !S.game.finished ? S.game : null;
+  const pausedAt = performance.now();
+  running?.mounted?.pause?.();
+  const before = document.activeElement;
+  // a game that listens to the whole page (Hangman's keyboard) must not get the keys meant for this screen
+  const keys = (e) => { if (!$cheer?.contains(e.target)) { e.stopPropagation(); e.preventDefault(); } };
+  window.addEventListener('keydown', keys, true);
+  const close = () => {
+    window.removeEventListener('keydown', keys, true);
+    $cheer?.remove(); $cheer = null;
+    if (running && S.game === running) {
+      running.pausedMs += performance.now() - pausedAt;
+      running.mounted?.resume?.();
+      if (!running.mounted?.resume) before?.focus?.();
+    }
+    if (S.view === 'path') render();
+  };
+  const btn = h('button', { type: 'button', class: 'btn btn-primary btn-wide', onclick: close }, S.view === 'game' ? 'Keep playing' : 'Back to the games');
+  $cheer = h('div', { class: 'cheer', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'cheer-title', onkeydown: (e) => { if (e.key === 'Escape') close(); } },
+    confetti(),
+    h('div', { class: 'cheer-card' },
+      h('div', { class: 'cheer-stars', 'aria-hidden': 'true' }, starRow(3, 3, 44)),
+      h('h2', { id: 'cheer-title', class: 'cheer-title' }, 'Hurray! You did it!'),
+      h('p', { class: 'cheer-sub' }, `Your class collected ${g.stars} stars together and reached the goal.`),
+      g.message ? h('blockquote', { class: 'cheer-msg' }, h('span', { class: 'cheer-from' }, 'Your teacher says'), g.message) : null,
+      btn));
+  document.body.append($cheer);
+  btn.focus();
 }
 
 function confetti() {
@@ -224,20 +258,36 @@ async function playGame(index) {
   S.busy = false;
   if (!open) return;
   const g = S.room.games[index];
-  const puzzle = generateGame(g.type, S.room.listSnapshot, g.settings, gameSeed(S.room.seed, index));
+  const puzzle = buildPuzzle(g, index);
   S.error = '';
   if (!puzzle.ok) { S.error = 'This game cannot start. Tell your teacher.'; render(); return; }
   S.game?.mounted?.destroy(); // "Play again": stop the timers of the previous round
-  S.game = { index, startedAt: performance.now(), mounted: null, finished: null };
+  S.game = { index, startedAt: performance.now(), pausedMs: 0, mounted: null, finished: null };
   S.game.mounted = UI[g.type].render(puzzle, { lang: S.room.listSnapshot.targetLang, onFinish: (r) => finish(index, r) });
   S.view = 'game';
   render();
   window.scrollTo(0, 0);
 }
 
+// Every start and every "Play again" gets its own mix of words and layout (2026-12-02): neighbours do not work on
+// the same puzzle, and a replay is fresh practice. The room was checked with its own seed when it was opened; a
+// rare mix that cannot be built (e.g. no hidden word fits the crossword) is retried, then the room's seed is used.
+function attemptKey() {
+  const b = new Uint32Array(2);
+  crypto.getRandomValues(b);
+  return `${b[0].toString(36)}${b[1].toString(36)}`;
+}
+function buildPuzzle(g, index) {
+  for (let i = 0; i < 5; i += 1) {
+    const p = generateGame(g.type, S.room.listSnapshot, g.settings, attemptSeed(S.room.seed, index, attemptKey()));
+    if (p.ok) return p;
+  }
+  return generateGame(g.type, S.room.listSnapshot, g.settings, gameSeed(S.room.seed, index));
+}
+
 async function finish(index, r) {
   if (!S.game || S.game.index !== index || S.game.finished) return;
-  const timeMs = Math.round(performance.now() - S.game.startedAt);
+  const timeMs = Math.max(0, Math.round(performance.now() - S.game.startedAt - (S.game.pausedMs ?? 0)));
   S.game.finished = { sending: true };
   renderFinish();
   try {
@@ -251,6 +301,7 @@ async function finish(index, r) {
     S.game.finished = { error: reasonText(err), retry: () => { S.game.finished = null; finish(index, r); } };
   }
   renderFinish();
+  maybeCelebrate(); // this result may be the one that reached the class goal
 }
 
 let $finish = null;

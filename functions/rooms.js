@@ -1,5 +1,5 @@
 // Rooms (F4). Only these functions touch wnRooms and wnCodes (no client rules needed; the Hubbaloo pattern).
-// Teacher:  wnCreateRoom { listId, games, title?, classGoal? { percent } } -> { roomId, code }
+// Teacher:  wnCreateRoom { listId, games, title?, classGoal? { percent, message? } } -> { roomId, code }
 //           wnListRooms -> { rooms: [summary] }
 //           wnGetRoom { roomId } -> { room, players }      (a closed room needs the Hub pass: History)
 //           wnCloseRoom { roomId } -> { ok }

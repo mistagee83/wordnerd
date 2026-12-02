@@ -166,22 +166,36 @@ export const isOpen = (room, now) => room.status === 'open' && now < room.expire
 
 export const CLASS_GOAL = Object.freeze({ min: 10, max: 100, step: 10, def: 70, choices: [50, 60, 70, 80, 90, 100] });
 
-/** The teacher's choice: a percentage (10–100, whole tens) or nothing. Returns { percent } or null. */
+/** The message the students' phones show when the class reaches its goal (2026-12-02): optional plain text. */
+export const GOAL_MESSAGE_MAX = 160;
+
+/**
+ * The teacher's choice: a percentage (10–100, whole tens) with an optional message, or nothing.
+ * Returns { percent, message } (message: trimmed text or null), null for no goal, undefined when invalid.
+ */
 export function checkClassGoal(v) {
   if (v == null || v === false) return null;
   const p = Number(v?.percent ?? v);
   if (!Number.isInteger(p) || p < CLASS_GOAL.min || p > CLASS_GOAL.max || p % CLASS_GOAL.step) return undefined; // invalid
-  return { percent: p };
+  const raw = v?.message ?? null;
+  if (raw != null && typeof raw !== 'string') return undefined;
+  const message = (raw ?? '').replace(/\s+/g, ' ').trim();
+  if (message.length > GOAL_MESSAGE_MAX) return undefined;
+  return { percent: p, message: message || null };
 }
 
-/** The class's progress: { percent, stars, goal, maxStars, reached } or null when the room has no goal. */
+/**
+ * The class's progress: { percent, stars, goal, maxStars, players, reached, message } or null when the room has
+ * no goal. The teacher's message is given only once the goal is reached, so nobody can read it early.
+ */
 export function classProgress(room) {
   if (!room?.classGoal) return null;
   const players = room.playerCount ?? 0;
   const maxStars = players * room.games.length * 3;
   const goal = players ? Math.max(1, Math.ceil((maxStars * room.classGoal.percent) / 100)) : 0;
   const stars = room.classStars ?? 0;
-  return { percent: room.classGoal.percent, stars, goal, maxStars, players, reached: goal > 0 && stars >= goal };
+  const reached = goal > 0 && stars >= goal;
+  return { percent: room.classGoal.percent, stars, goal, maxStars, players, reached, message: reached ? (room.classGoal.message ?? null) : null };
 }
 
 /** How many stars a new best adds to the class total (a better try replaces the old best, never adds twice). */

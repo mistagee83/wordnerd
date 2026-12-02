@@ -137,18 +137,31 @@ test('retention: expired open rooms close; closed rooms go after 30 days without
 
 test('class goal: a percentage of the stars the class can get, growing with the players', () => {
   assert.equal(checkClassGoal(null), null);
-  assert.deepEqual(checkClassGoal({ percent: 70 }), { percent: 70 });
-  assert.deepEqual(checkClassGoal(80), { percent: 80 });
+  assert.deepEqual(checkClassGoal({ percent: 70 }), { percent: 70, message: null });
+  assert.deepEqual(checkClassGoal(80), { percent: 80, message: null });
   assert.equal(checkClassGoal({ percent: 75 }), undefined);
   assert.equal(checkClassGoal({ percent: 0 }), undefined);
   assert.equal(checkClassGoal({ percent: 110 }), undefined);
   const games = [{ type: 'memory' }, { type: 'bridge' }];
   assert.equal(classProgress({ games }), null);
-  assert.deepEqual(classProgress({ games, classGoal: { percent: 70 }, playerCount: 0 }), { percent: 70, stars: 0, goal: 0, maxStars: 0, players: 0, reached: false });
+  assert.deepEqual(classProgress({ games, classGoal: { percent: 70 }, playerCount: 0 }), { percent: 70, stars: 0, goal: 0, maxStars: 0, players: 0, reached: false, message: null });
   const p = classProgress({ games, classGoal: { percent: 70 }, playerCount: 25, classStars: 104 });
   assert.deepEqual([p.maxStars, p.goal, p.reached], [150, 105, false]);
   assert.equal(classProgress({ games, classGoal: { percent: 70 }, playerCount: 25, classStars: 105 }).reached, true);
   assert.equal(classStarsDelta(null, { stars: 2 }), 2);
   assert.equal(classStarsDelta({ stars: 2 }, { stars: 3 }), 1);
   assert.equal(classStarsDelta({ stars: 3 }, { stars: 3 }), 0);
+});
+
+test('class goal message: optional, trimmed, at most 160 characters, shown only once reached', () => {
+  assert.deepEqual(checkClassGoal({ percent: 70, message: '  Well   done!\n No homework today. ' }), { percent: 70, message: 'Well done! No homework today.' });
+  assert.deepEqual(checkClassGoal({ percent: 70, message: '   ' }), { percent: 70, message: null });
+  assert.deepEqual(checkClassGoal({ percent: 70, message: 'x'.repeat(160) }).message.length, 160);
+  assert.equal(checkClassGoal({ percent: 70, message: 'x'.repeat(161) }), undefined);
+  assert.equal(checkClassGoal({ percent: 70, message: 5 }), undefined);
+  const games = [{ type: 'memory' }];
+  const room = { games, classGoal: { percent: 50, message: 'Pizza on Friday!' }, playerCount: 2 };
+  assert.equal(classProgress({ ...room, classStars: 2 }).message, null);
+  assert.equal(classProgress({ ...room, classStars: 3 }).message, 'Pizza on Friday!');
+  assert.equal(classProgress({ games, classGoal: { percent: 50 }, playerCount: 2, classStars: 3 }).message, null); // older rooms
 });

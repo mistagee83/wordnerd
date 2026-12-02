@@ -621,3 +621,36 @@ keep the selection with no mistake; a real tap drops (wrong: 1 mistake, right: m
 
 Live on 2026-11-30 (approved by András): `main` fast-forwarded to `2a72a79`; checked live: `dnd.js`, `teacher.js`,
 `app.css` and `games.css` serve the new code.
+
+## A mix per try, class goal message (2026-12-02)
+
+András: everyone in a room works on the same puzzle, so neighbours copy; each phone should mix its own. And the
+teacher should be able to give a message for the class goal: when the class reaches it, every student's game stops,
+a "Hurray" with the message, then they play on. Decided with him: a fresh mix on every try (also "Play again"); a
+running game pauses and continues where it was.
+- Mix: `attemptSeed(roomSeed, gameIndex, key)` (`engines/games/index.js`); the student page draws a random key
+  (crypto) for every start and replay. Still deterministic per seed (rule 2). The server never rebuilds a puzzle
+  (checkResult checks shape and item ids), so nothing changes there. A mix that cannot be built is retried 5 times,
+  then the room's own seed (checked when the room was opened) is used. With the sample list all eight games built
+  with 200 keys each. The teacher's monitor and word stats are per item id, so they are unaffected.
+- Message: `classGoal` { percent, message } (optional, spaces collapsed, at most 160 characters, else `class-goal`).
+  `classProgress` gives the message only once the goal is reached, so a student cannot read it early; the teacher
+  sees it in the monitor ("When it is reached, the phones show: …"). Set-up: a text box under the target.
+- Celebration (`play.js` `maybeCelebrate`): full-screen card with confetti, 3 stars, "Hurray! You did it!", the class
+  total, the teacher's message and "Keep playing". Shown once per room per device (the old `wn.goal.<room>` key,
+  which replaced the confetti in the bar). It comes from the existing 15 s room check, the student's own result, or
+  opening the room. A running game is paused: Drowning got `pause()`/`resume()` (the water stops); for every game
+  the paused time is left out of `timeMs`; page-wide keys (Hangman) are held back while the card is open.
+
+## Verification (mix, goal message)
+
+`npm test` 79 pass (new: attempt seeds give different mixes, every game builds with 200 keys; the goal message
+rules). `npm run test:emulator` 17 checks pass (new: a too long message is refused; a student sees no message before
+the goal, then gets it from the result and from wnPlayRoom; the teacher sees it). Browser with the emulators, 375 px:
+three starts of Drowning gave three different first words; a second (scripted) student reached the goal while
+Drowning was running: the card came within 5 s, the water stood still, "Keep playing" went on from the same level
+with the cursor in the answer box; no overflow; after a reload no second card. Teacher: the set-up box with the
+message and the monitor line.
+**Not verified**: real phones, a whole class at once; a pause in the other seven games beyond the card covering them
+(they have no running clock). **Going live needs both**: `firebase deploy --only functions:wordnerd` (the message),
+then `main`. The landing page and the Hub text do not mention the message or the mixes yet.

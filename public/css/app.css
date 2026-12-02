@@ -275,3 +275,7 @@ body.teacher { background: var(--board); background-attachment: fixed; }
 .t-goal-track { height: 12px; border-radius: 999px; background: rgb(0 0 0 / .35); overflow: hidden; }
 .t-goal-fill { height: 100%; background: linear-gradient(90deg, var(--wn-amber-500), #ffd98a); transition: width .8s ease; }
 .t-goal.is-reached .t-goal-fill { background: linear-gradient(90deg, var(--c-ok), #b6f06a); }
+/* class goal message (2026-12-02) */
+.rs-goal-message { margin: 0; display: grid; gap: 4px; }
+.field.rs-goal-message textarea { min-height: 0; }
+.t-goal-msg { margin: 8px 0 0; }

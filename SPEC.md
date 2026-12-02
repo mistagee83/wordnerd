@@ -24,7 +24,7 @@ shop, PvP arena, Wordpong. The old skill-tree difficulty steps survive as **teac
 1. **One AI call, all content up front.** The analysis produces every field any game can use. The teacher pays
    credits once; every game after that is free and instant.
 2. **Games are functions, not stored copies:** `puzzle = generator(list, settings, seed)`. Same input, same puzzle,
-   on every device. All students in a room get the same word search; nothing per game is stored.
+   on every device. Each try of a student gets its own seed (2026-12-02), so neighbours get different mixes; nothing per game is stored.
 3. **The model never decides structure.** Grid placement, crossword layout, which word goes where: code. The model
    only fills data fields, validated against a JSON schema.
 4. **Students never talk to AI** and never see other students' answers.
@@ -148,7 +148,8 @@ connected; output works for multi-word terms and non-ASCII letters.
 Engine contract (built in F1): each game module exports `meta`, `defaults`, `limits`, `normalizeSettings()` and
 `generate(list, settings, seed)`, which returns `{ ok: true, game, settings, … }` or `{ ok: false, reason }` and
 never throws. Settings are clamped to `limits`; unknown values fall back to the defaults. The seed of one game in a
-room is `gameSeed(roomSeed, gameIndex)`. Rules settled in F1:
+room is `gameSeed(roomSeed, gameIndex)`; a student's try uses `attemptSeed(roomSeed, gameIndex, key)` with a fresh random key
+for every start and "Play again" (2026-12-02; the room seed is the fallback if a mix cannot be built). Rules settled in F1:
 
 - Letter games use `engines/lang.js`: graphemes (an accented letter is one letter), locale upper case (a letter
   whose upper case is longer, like German ß, stays as it is), grid letters without spaces/hyphens/apostrophes,
@@ -263,7 +264,7 @@ Decisions (András, 2026-11-21): 1–3 stars per game and a path; a room lives u
   words and lives kept; gapfill: share right; drowning: survived and misses); best try kept, tries counted, the
   first try's misses kept for the teacher.
 - **Data**: `wnRooms/{roomId}` (`ownerUid`, `code`, `title`, `listId`, `listSnapshot`, `games[]`, `seed`,
-  `status`, `playerCount`, `createdAt`, `expiresAt`, `closedAt`, `classGoal` { percent } or null, `classStars`), `wnRooms/{id}/players/{uid}` (`nickname`,
+  `status`, `playerCount`, `createdAt`, `expiresAt`, `closedAt`, `classGoal` { percent, message } or null (message: optional, at most 160 characters, given to students only once the goal is reached), `classStars`), `wnRooms/{id}/players/{uid}` (`nickname`,
   `key`, `joinedAt`, `results{ index: best try }`), `wnRooms/{id}/names/{key}` (nickname lock), `wnCodes/{code}`
   (`roomId`, `expiresAt`, `open`; a closed or expired code can be reused). Only functions touch them.
 - **Callables**: `wnCreateRoom`, `wnListRooms` (with `hubPass`), `wnGetRoom` (a closed room = History → Hub

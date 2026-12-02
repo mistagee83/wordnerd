@@ -16,7 +16,7 @@ import { checkInput, INPUT_LIMITS, FILE_TYPES } from '/engines/analysis/input.js
 import { LEVELS, SUPPORT_LANGS } from '/engines/analysis/languages.js';
 import { applyEdits, EDIT_LIMITS } from '/engines/lists/edit.js';
 import { GAMES, GAME_IDS, generateGame } from '/engines/games/index.js';
-import { ROOM_LIMITS, RETENTION_DAYS, wordStats, CLASS_GOAL } from '/engines/rooms/rooms.js';
+import { ROOM_LIMITS, RETENTION_DAYS, wordStats, CLASS_GOAL, GOAL_MESSAGE_MAX } from '/engines/rooms/rooms.js';
 import { starRow } from './stars.js';
 import * as memory from './games/memory.js';
 import * as matching from './games/matching.js';
@@ -711,10 +711,15 @@ function openRoomSetup(L = S.list) {
   };
   const goalSelect = h('select', { disabled: true, 'aria-label': 'Class goal percentage', onchange: (e) => { goal.percent = Number(e.target.value); sayGoal(); } },
     CLASS_GOAL.choices.map((v) => h('option', { value: v, selected: v === goal.percent }, `${v}% of the stars`)));
+  // the message every student's phone shows when the class reaches the goal (2026-12-02), optional
+  const goalMessage = h('textarea', { rows: 2, maxlength: GOAL_MESSAGE_MAX, disabled: true, placeholder: 'e.g. Well done, team! No homework this weekend.', 'aria-label': 'Message when the goal is reached' });
   const goalBox = h('div', { class: 'rs-goal' },
-    h('label', { class: 'rs-pick' }, h('input', { type: 'checkbox', onchange: (e) => { goal.on = e.target.checked; goalSelect.disabled = !goal.on; sayGoal(); } }),
+    h('label', { class: 'rs-pick' }, h('input', { type: 'checkbox', onchange: (e) => { goal.on = e.target.checked; goalSelect.disabled = !goal.on; goalMessage.disabled = !goal.on; sayGoal(); } }),
       h('span', { class: 'game-name' }, 'Class goal')),
-    h('label', { class: 'field rs-goal-target' }, 'Target', goalSelect), goalNote);
+    h('label', { class: 'field rs-goal-target' }, 'Target', goalSelect),
+    h('label', { class: 'field rs-goal-message' }, 'Message when the class reaches it (optional)', goalMessage,
+      h('span', { class: 'muted small' }, 'Every student’s game stops for a moment, the phones celebrate and show this message, then they play on. Students see it only when the goal is reached.')),
+    goalNote);
   sayGoal();
   const err = h('p', { class: 'msg msg-error', hidden: true, role: 'alert' });
   const rows = picks.map((p) => {
@@ -729,7 +734,7 @@ function openRoomSetup(L = S.list) {
     if (!games.length) { err.textContent = REASON_TEXT['no-games']; err.hidden = false; return; }
     create.disabled = true; create.textContent = 'Opening…'; err.hidden = true;
     try {
-      const res = await fb.call('wnCreateRoom', { listId: L.id, games, title: title.value, classGoal: goal.on ? { percent: goal.percent } : null });
+      const res = await fb.call('wnCreateRoom', { listId: L.id, games, title: title.value, classGoal: goal.on ? { percent: goal.percent, message: goalMessage.value } : null });
       closeOverlay();
       S.rooms = null;
       location.hash = `room/${res.roomId}`;
@@ -895,13 +900,14 @@ function hardWords(room, players) {
 }
 
 // the class goal on the monitor: the same bar the students see
-function teacherGoal(g) {
+function teacherGoal(g, message) {
   if (!g) return null;
   const pct = g.goal ? Math.min(100, Math.round((g.stars / g.goal) * 100)) : 0;
   return h('section', { class: `t-goal${g.reached ? ' is-reached' : ''}` },
     h('div', { class: 't-goal-head' }, h('strong', {}, g.reached ? 'Class goal reached' : `Class goal: ${g.percent}% of the stars`),
       h('span', {}, g.goal ? `${g.stars} / ${g.goal} stars` : 'starts when students join')),
-    h('div', { class: 't-goal-track' }, h('div', { class: 't-goal-fill', style: { width: `${pct}%` } })));
+    h('div', { class: 't-goal-track' }, h('div', { class: 't-goal-fill', style: { width: `${pct}%` } })),
+    message ? h('p', { class: 'muted small t-goal-msg' }, g.reached ? `The phones showed: “${message}”` : `When it is reached, the phones show: “${message}”`) : null);
 }
 
 function roomView() {
@@ -944,7 +950,7 @@ function roomView() {
         h('button', { type: 'button', class: 'btn btn-small', onclick: (e) => { navigator.clipboard?.writeText(url); e.currentTarget.textContent = 'Link copied'; } }, 'Copy the link')),
       h('button', { type: 'button', class: 'qr-btn', 'aria-label': 'Show the QR code full screen', onclick: () => openQrZoom(url, room.code) },
         qrBox(url), h('span', { class: 'qr-btn-hint' }, 'Click to enlarge'))) : null,
-    teacherGoal(room.classProgress),
+    teacherGoal(room.classProgress, room.classGoal?.message),
     h('div', { class: 'panel-head' }, h('h3', { class: 'section-title' }, `Students (${players.length})`),
       open ? h('span', { class: 'live', title: 'Refreshes every 5 seconds' }, 'Live') : null),
     table,
