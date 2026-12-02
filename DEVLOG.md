@@ -654,3 +654,8 @@ message and the monitor line.
 **Not verified**: real phones, a whole class at once; a pause in the other seven games beyond the card covering them
 (they have no running clock). **Going live needs both**: `firebase deploy --only functions:wordnerd` (the message),
 then `main`. The landing page and the Hub text do not mention the message or the mixes yet.
+
+Live on 2026-12-02 (approved by András): `firebase deploy --only functions:wordnerd` (the goal message), then `main`
+fast-forwarded to `2290bc4`. Checked live: `play.js` (celebration), `engines/games/index.js` (attemptSeed),
+`teacher.js` and `engines/rooms/rooms.js` (message limit), `play.css` (the card) and `drowning.js` (pause) serve
+the new code with the right types. Not tried live: a room with a message on real phones (András tries it).
