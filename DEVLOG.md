@@ -659,3 +659,14 @@ Live on 2026-12-02 (approved by András): `firebase deploy --only functions:word
 fast-forwarded to `2290bc4`. Checked live: `play.js` (celebration), `engines/games/index.js` (attemptSeed),
 `teacher.js` and `engines/rooms/rooms.js` (message limit), `play.css` (the card) and `drowning.js` (pause) serve
 the new code with the right types. Not tried live: a room with a message on real phones (András tries it).
+
+## Short UI text, phone header (2026-12-02)
+
+András: the set-up texts explain too much (rule added to CLAUDE.md "UI text": a few words, more only in a "?" help
+tip). Class goal box: "Class goal (?)", "Target", "Message on success (?)"; `helpTip(text)` in `teacher.js` opens on
+tap, closes on a tap elsewhere or Escape. And on his phone the credit pill covered the logo ("Unlimited credits" is
+long): at ≤ 480 px the account menu now sits in the flow beside the logo, which shrinks; unlimited shows "∞ credits".
+Checked at 375 and 320 px with "46 credits", "∞ credits" and "Unlimited credits": no overlap, no sideways scroll;
+the tip bubble stays on screen.
+Live on 2026-12-02 (approved by András): `main` fast-forwarded to `98ea299`; live `teacher.js` has `helpTip` and the
+∞ label (the old long text is gone), live `app.css` the tip and the phone header rules.
