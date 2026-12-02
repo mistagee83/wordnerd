@@ -74,6 +74,12 @@ games from it deterministically, shared with students through a code. One app un
   them means a commit in the Hub repo and a deploy from there; ask András before doing either.
 - Work that touches both repos: commit each repo separately on its own `dev` branch.
 
+## UI text (András, 2026-12-02)
+
+- Labels and hints are a few words. No explaining paragraphs on the page.
+- Anything more goes into a "?" help tip (`helpTip(text)` in `teacher.js`): one or two short sentences, shown on tap.
+- Before adding text, ask: does the teacher need this to use the control? If not, leave it out.
+
 ## Brand
 
 - The logo in `public/img/brand/` is final (vector sources in `design/brand-source/`). Never redraw or recolour it.

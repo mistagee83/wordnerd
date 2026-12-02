@@ -702,25 +702,20 @@ function openRoomSetup(L = S.list) {
   const title = h('input', { type: 'text', value: L.title, maxlength: ROOM_LIMITS.titleChars, 'aria-label': 'Room title' });
   // class goal (2026-11-25): off by default; a percentage of the stars the whole class can get
   const goal = { on: false, percent: CLASS_GOAL.def };
-  const goalNote = h('p', { class: 'muted small goal-help' });
-  const sayGoal = () => {
-    const n = picks.filter((p) => p.on).length;
-    goalNote.textContent = goal.on
-      ? `The class collects ${goal.percent}% of all the stars it can get, together. For example, with 25 students and ${n} games: ${Math.ceil(25 * n * 3 * goal.percent / 100)} of ${25 * n * 3} stars. Students see only the class total.`
-      : 'Optional: a shared target for the whole class. Students see one progress bar with the class total, never anyone else’s stars.';
-  };
-  const goalSelect = h('select', { disabled: true, 'aria-label': 'Class goal percentage', onchange: (e) => { goal.percent = Number(e.target.value); sayGoal(); } },
+  const sayGoal = () => {}; // the game checkboxes below still call it; the goal box has no live text any more
+  const goalSelect = h('select', { disabled: true, 'aria-label': 'Class goal percentage', onchange: (e) => { goal.percent = Number(e.target.value); } },
     CLASS_GOAL.choices.map((v) => h('option', { value: v, selected: v === goal.percent }, `${v}% of the stars`)));
   // the message every student's phone shows when the class reaches the goal (2026-12-02), optional
-  const goalMessage = h('textarea', { rows: 2, maxlength: GOAL_MESSAGE_MAX, disabled: true, placeholder: 'e.g. Well done, team! No homework this weekend.', 'aria-label': 'Message when the goal is reached' });
+  const goalMessage = h('textarea', { rows: 2, maxlength: GOAL_MESSAGE_MAX, disabled: true, placeholder: 'e.g. Well done, team!', 'aria-label': 'Message on success' });
   const goalBox = h('div', { class: 'rs-goal' },
-    h('label', { class: 'rs-pick' }, h('input', { type: 'checkbox', onchange: (e) => { goal.on = e.target.checked; goalSelect.disabled = !goal.on; goalMessage.disabled = !goal.on; sayGoal(); } }),
-      h('span', { class: 'game-name' }, 'Class goal')),
+    h('div', { class: 'rs-goal-head' },
+      h('label', { class: 'rs-pick' }, h('input', { type: 'checkbox', onchange: (e) => { goal.on = e.target.checked; goalSelect.disabled = !goal.on; goalMessage.disabled = !goal.on; } }),
+        h('span', { class: 'game-name' }, 'Class goal')),
+      helpTip('The class collects stars together. Students see only the class total.')),
     h('label', { class: 'field rs-goal-target' }, 'Target', goalSelect),
-    h('label', { class: 'field rs-goal-message' }, 'Message when the class reaches it (optional)', goalMessage,
-      h('span', { class: 'muted small' }, 'Every student’s game stops for a moment, the phones celebrate and show this message, then they play on. Students see it only when the goal is reached.')),
-    goalNote);
-  sayGoal();
+    h('div', { class: 'field rs-goal-message' },
+      h('div', { class: 'rs-goal-head' }, h('span', {}, 'Message on success'), helpTip('Pops up on every phone when the goal is reached.')),
+      goalMessage));
   const err = h('p', { class: 'msg msg-error', hidden: true, role: 'alert' });
   const rows = picks.map((p) => {
     const box = h('input', { type: 'checkbox', checked: p.on, disabled: !p.ok, onchange: (e) => { p.on = e.target.checked; sayGoal(); } });
@@ -897,6 +892,23 @@ function hardWords(room, players) {
     h('ol', { class: 'hw-list' }, (all ? words : words.slice(0, HARD_TOP)).map(row)),
     all ? null : h('button', { type: 'button', class: 'btn btn-small', onclick: () => { S.hardAll = true; renderPanel(); } }, `Show all ${words.length} missed words`),
     all && missedNot ? h('p', { class: 'muted small' }, `Nobody missed the other ${plural(missedNot, 'word')}.`) : null];
+}
+
+// A "?" help tip (2026-12-02, CLAUDE.md "UI text"): labels stay a few words, anything more opens on tap.
+// A tap, not a hover, so it works on phones; a tap anywhere else or Escape closes it.
+function helpTip(text) {
+  const bubble = h('span', { class: 'tip-bubble', role: 'tooltip', hidden: true }, text);
+  const btn = h('button', { type: 'button', class: 'tip-btn', 'aria-label': 'Help', 'aria-expanded': 'false' }, '?');
+  const set = (open) => { bubble.hidden = !open; btn.setAttribute('aria-expanded', String(open)); };
+  const outside = (e) => { if (!wrap.contains(e.target)) { set(false); document.removeEventListener('click', outside, true); } };
+  btn.addEventListener('click', (e) => {
+    e.preventDefault();
+    const open = bubble.hidden;
+    set(open);
+    if (open) document.addEventListener('click', outside, true);
+  });
+  const wrap = h('span', { class: 'tip', onkeydown: (e) => { if (e.key === 'Escape') set(false); } }, btn, bubble);
+  return wrap;
 }
 
 // the class goal on the monitor: the same bar the students see

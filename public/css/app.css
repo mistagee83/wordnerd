@@ -268,7 +268,6 @@ body.teacher { background: var(--board); background-attachment: fixed; }
 /* class goal (2026-11-25): room set-up and monitor */
 .rs-goal { display: grid; gap: 8px; margin: 8px 0 14px; padding: 12px; border: 2px dashed var(--c-wood-line); border-radius: var(--wn-radius-md); }
 .rs-goal-target { margin: 0; max-width: 260px; }
-.goal-help { margin: 0; }
 .t-goal { margin: 0 0 16px; padding: 12px 14px; border: 2px solid var(--c-wood-line); border-radius: var(--wn-radius-md); background: rgb(0 0 0 / .15); }
 .t-goal.is-reached { border-color: var(--c-ok); }
 .t-goal-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
@@ -279,3 +278,12 @@ body.teacher { background: var(--board); background-attachment: fixed; }
 .rs-goal-message { margin: 0; display: grid; gap: 4px; }
 .field.rs-goal-message textarea { min-height: 0; }
 .t-goal-msg { margin: 8px 0 0; }
+.rs-goal-head { display: flex; align-items: center; gap: 8px; }
+/* "?" help tip (CLAUDE.md "UI text") */
+.tip { position: relative; display: inline-flex; }
+.tip-btn { width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 2px solid var(--c-wood-line); background: transparent;
+  color: var(--wn-amber-500); font: 700 .8rem/1 inherit; cursor: pointer; }
+.tip-btn[aria-expanded="true"] { background: var(--wn-amber-500); color: var(--c-bg); }
+.tip-bubble { position: absolute; z-index: 20; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); width: max-content; max-width: 240px;
+  padding: 8px 10px; border-radius: 8px; background: var(--c-bg-deep); border: 1px solid var(--c-wood-line); font-size: .85rem; line-height: 1.35;
+  box-shadow: 0 6px 18px rgb(0 0 0 / .4); }
