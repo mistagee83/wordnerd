@@ -312,7 +312,7 @@ function renderPanelIfNew() { if (S.view === 'new' && !S.analyzing) renderPanel(
 function namebarContent() {
   const c = S.credits;
   if (c == null) return ['…'];
-  if (c.unlimited) return ['Unlimited credits'];
+  if (c.unlimited) return [h('strong', {}, '∞'), ' credits'];
   return [h('strong', {}, String(c.total)), ` ${c.total === 1 ? 'credit' : 'credits'}`];
 }
 

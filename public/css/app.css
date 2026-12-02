@@ -105,11 +105,13 @@ body.teacher { background: var(--board); background-attachment: fixed; }
   .tab.is-active { background: rgb(0 0 0 / .2); outline: 0; }
   .tab:hover { transform: none; }
 }
-/* phone: the logo moves left so the centred wooden sign and the account menu never overlap */
+/* phone: logo left, account menu right, side by side in the flow (not absolute), so they never overlap; the logo
+   shrinks when the credit label is long (fixed 2026-12-02: "Unlimited credits" covered the logo) */
 @media (max-width: 480px) {
-  .dash-top { justify-content: flex-start; }
-  .dash-logo { padding: 8px 16px 6px; }
-  .dash-logo img { width: min(180px, 44vw); }
+  .dash-top { justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .dash-logo { flex: 0 1 auto; min-width: 0; padding: 8px 14px 6px; }
+  .dash-logo img { width: min(180px, 100%); }
+  .dash-account { position: static; flex: none; margin-top: 10px; gap: 6px; }
   .dash-credits { padding: 5px 10px; font-size: .85rem; }
 }
 
