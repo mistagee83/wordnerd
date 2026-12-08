@@ -242,13 +242,18 @@ export function wordStats(room, players) {
 /** Without a Hub pass, a closed room and its results are kept this long after closing (András, 2026-11-22). */
 export const RETENTION_DAYS = 30;
 export const RETENTION_MS = RETENTION_DAYS * 24 * 3600 * 1000;
+/** With a Hub pass (the History) a closed room is kept at most this long after closing (GDPR upper limit, 2026-12-08). */
+export const PASS_RETENTION_MONTHS = 12;
+export const PASS_RETENTION_DAYS = 365;
+export const PASS_RETENTION_MS = PASS_RETENTION_DAYS * 24 * 3600 * 1000;
 
 /**
  * What the daily clean-up does with a room: 'expire' (still marked open but past its 7 days: close it),
- * 'delete' (closed more than RETENTION_DAYS ago and the owner has no Hub pass) or null (keep).
+ * 'delete' (closed more than RETENTION_DAYS ago and the owner has no Hub pass, or more than PASS_RETENTION_DAYS
+ * ago with a Hub pass) or null (keep).
  */
 export function cleanupAction(room, now, ownerHasPass) {
   if (room.status === 'open') return now >= room.expiresAt ? 'expire' : null;
   const closedAt = room.closedAt ?? room.expiresAt;
-  return !ownerHasPass && now - closedAt > RETENTION_MS ? 'delete' : null;
+  return now - closedAt > (ownerHasPass ? PASS_RETENTION_MS : RETENTION_MS) ? 'delete' : null;
 }

@@ -30,11 +30,12 @@ export const wnCreateRoom = onCall(rooms.createRoom);
 export const wnListRooms = onCall(rooms.listRooms);
 export const wnGetRoom = onCall(rooms.getRoom);
 export const wnCloseRoom = onCall(rooms.closeRoom);
+export const wnDeleteRoom = onCall(rooms.deleteOwnRoom);
 export const wnJoinRoom = onCall(rooms.joinRoom);
 export const wnPlayRoom = onCall(rooms.playRoom);
 export const wnSubmitResult = onCall(rooms.submitResult);
 
-// F5: once a day, close expired rooms and delete closed ones after the retention time (no Hub pass)
+// F5: once a day, close expired rooms and delete closed ones after the retention time (30 days; 12 months with a Hub pass)
 export const wnCleanup = onSchedule({ schedule: 'every day 03:30', timeZone: 'Europe/Budapest' }, async () => {
   const res = await rooms.cleanupRooms();
   console.log('wnCleanup', JSON.stringify(res));

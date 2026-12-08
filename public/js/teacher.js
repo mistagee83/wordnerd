@@ -16,7 +16,7 @@ import { checkInput, INPUT_LIMITS, FILE_TYPES } from '/engines/analysis/input.js
 import { LEVELS, SUPPORT_LANGS } from '/engines/analysis/languages.js';
 import { applyEdits, EDIT_LIMITS } from '/engines/lists/edit.js';
 import { GAMES, GAME_IDS, generateGame } from '/engines/games/index.js';
-import { ROOM_LIMITS, RETENTION_DAYS, wordStats, CLASS_GOAL, GOAL_MESSAGE_MAX } from '/engines/rooms/rooms.js';
+import { ROOM_LIMITS, RETENTION_DAYS, PASS_RETENTION_MONTHS, wordStats, CLASS_GOAL, GOAL_MESSAGE_MAX } from '/engines/rooms/rooms.js';
 import { starRow } from './stars.js';
 import * as memory from './games/memory.js';
 import * as matching from './games/matching.js';
@@ -871,7 +871,9 @@ function resultsView() {
       h('p', { class: 'muted' }, `The History of closed rooms comes with the Hub pass. Without it, results are kept for ${RETENTION_DAYS} days after a room closes, so they are there if you subscribe.`),
       h('a', { class: 'btn btn-primary', href: hubAccountUrl({ returnTo: location.href.split('#')[0] }) }, 'See the Hub pass')), openLine];
   }
-  return [head, noteLine(), errorLine(), h('ul', { class: 'cards' }, closed.map(roomCard)), openLine];
+  const passHead = h('div', { class: 'panel-head' }, h('h2', { class: 'panel-title' }, 'Results'),
+    helpTip(`Closed rooms are deleted ${PASS_RETENTION_MONTHS} months after they close. Open a room to delete it sooner.`));
+  return [passHead, noteLine(), errorLine(), h('ul', { class: 'cards' }, closed.map(roomCard)), openLine];
 }
 
 // the hardest words of a room: first-try misses (what was hard before practice), top 10 and the rest on demand
@@ -938,6 +940,16 @@ function roomView() {
       go('results');
     } catch (e) { S.error = reasonText(e); renderPanel(); }
   };
+  const remove = async () => {
+    if (!confirm(`Delete "${room.title}" with its students and results? This cannot be undone.`)) return;
+    try {
+      await fb.call('wnDeleteRoom', { roomId: room.id });
+      clearInterval(roomTimer);
+      S.rooms = null;
+      S.flash = 'Room deleted.';
+      go('results');
+    } catch (e) { S.error = reasonText(e); renderPanel(); }
+  };
   const gameHead = room.games.map((g) => h('th', { scope: 'col' }, GAMES[g.type].meta.title));
   const table = players.length
     ? h('div', { class: 'tbl-wrap' }, h('table', { class: 'players' },
@@ -949,7 +961,8 @@ function roomView() {
     : h('p', { class: 'muted' }, open ? 'Nobody has joined yet. Show the code or the QR code to your class.' : 'Nobody joined this room.');
   return [
     h('div', { class: 'panel-head' }, h('a', { href: open ? '#rooms' : '#results', class: 'back' }, open ? '← Rooms' : '← Results'),
-      open ? h('button', { type: 'button', class: 'link-btn danger', onclick: close }, 'Close room') : h('span', { class: 'muted small' }, 'Closed')),
+      open ? h('button', { type: 'button', class: 'link-btn danger', onclick: close }, 'Close room')
+        : h('button', { type: 'button', class: 'link-btn danger', onclick: remove }, 'Delete room')),
     h('h2', { class: 'panel-title' }, room.title),
     h('p', { class: 'muted small' }, [room.listSnapshot.title, plural(room.games.length, 'game'), open ? `open until ${fmtDateTime(room.expiresAt)}` : `closed ${fmtDate(room.closedAt ?? room.expiresAt)}`].join(' · ')),
     errorLine(),

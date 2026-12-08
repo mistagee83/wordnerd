@@ -178,7 +178,8 @@ Local preview of all eight games with the sample list: `npm run serve`, then `/d
 
 Correction (András, 2026-11-21): the word lists are the teacher's library and always visible; only the history of
 played rooms needs the Hub pass. Room results without a Hub pass are kept for 30 days after the room closed
-(decided 2026-11-22), so a teacher who subscribes within that time sees them; with a Hub pass they are kept.
+(decided 2026-11-22), so a teacher who subscribes within that time sees them; with a Hub pass they are kept for
+12 months after closing (GDPR upper limit, 2026-12-08). The teacher can delete a room sooner (`wnDeleteRoom`).
 Credit prices come from the Hub's `settings/credits` (`"wordnerd/analyze"`, `"wordnerd/enrich"`); numbers are set
 by András after testing. No Stripe code in this repo; buying happens on the Hub's `/account`.
 
@@ -268,7 +269,8 @@ Decisions (András, 2026-11-21): 1–3 stars per game and a path; a room lives u
   `key`, `joinedAt`, `results{ index: best try }`), `wnRooms/{id}/names/{key}` (nickname lock), `wnCodes/{code}`
   (`roomId`, `expiresAt`, `open`; a closed or expired code can be reused). Only functions touch them.
 - **Callables**: `wnCreateRoom`, `wnListRooms` (with `hubPass`), `wnGetRoom` (a closed room = History → Hub
-  pass), `wnCloseRoom`, `wnJoinRoom` (same device = back in), `wnPlayRoom`, `wnSubmitResult`.
+  pass), `wnCloseRoom`, `wnDeleteRoom` (owner only; the room with its players, nickname locks and code, for good),
+  `wnJoinRoom` (same device = back in), `wnPlayRoom`, `wnSubmitResult`.
 - **Teacher**: "Open a room" in the list editor → set-up (title, games with their settings, all available games on)
   → the room view: join address, big code, QR (qrcode-generator 1.4.4 from jsDelivr, as Hubbaloo), copy link, the
   students table with stars per game and in total, Close room. Rooms tab: open rooms and "Start a room" (choose a
@@ -282,7 +284,7 @@ Decisions (András, 2026-11-21): 1–3 stars per game and a path; a room lives u
 ### Monitor and History (F5)
 
 Decisions (András, 2026-11-22): the hardest words as a list under the students table; the Results tab is the
-History; closed rooms are deleted 30 days after closing without a Hub pass; the monitor refreshes every 5 s
+History; closed rooms are deleted 30 days after closing without a Hub pass (12 months with one, 2026-12-08); the monitor refreshes every 5 s
 through `wnGetRoom` (no client rules, nothing to change in the Hub's rules).
 
 - **Monitor** (room view): the students table and **Hardest words** refresh every 5 s while the room is open ("Live").
@@ -291,10 +293,12 @@ through `wnGetRoom` (no client rules, nothing to change in the Hub's rules).
   hardest first (students, then misses, then list order); top 10, "Show all" for the rest; the games a word was
   missed in as a tooltip.
 - **Results tab** = History: closed rooms (by the teacher or after 7 days) with the same table and hardest words;
-  Hub pass needed (without it: a count, the 30-day note and a link). A closed room's view belongs to Results.
+  Hub pass needed (without it: a count, the 30-day note and a link). A closed room's view belongs to Results and
+  has "Delete room" (confirm, then `wnDeleteRoom`); the Results title has a "?" tip with the 12-month limit.
 - **Clean-up** `wnCleanup` (daily): an open room past `expiresAt` is closed (`closedAt = expiresAt`, code freed);
   a closed room whose `closedAt` is more than `RETENTION_DAYS` (30) ago is deleted with its players, nickname locks
-  and code, unless the owner has a Hub pass at that moment (`cleanupAction`, tested). Single-field queries only.
+  and code; if the owner has a Hub pass at that moment, only after `PASS_RETENTION_DAYS` (365) (`cleanupAction`,
+  tested; the upper limit since 2026-12-08, before that Hub pass rooms had no deadline). Single-field queries only.
   `wnDevCleanup` (emulator only) runs it at a chosen time for the emulator checks.
 
 ## 10. Brand and UI (decided 2026-11-21)
@@ -390,5 +394,6 @@ Each phase ends with a DEVLOG entry, a demo of what was built and how it was ver
 - Manually added word: fill by hand or `wordnerd/enrich` for credits.
 - Room expiry; can a closed room be reopened.
 - Deleting nicknames on request (GDPR); the Hub's account deletion must also remove WordNerd data (retention
-  without a Hub pass: 30 days, decided 2026-11-22).
+  without a Hub pass: 30 days, decided 2026-11-22; with a Hub pass: 12 months, and the teacher can delete a room,
+  2026-12-08).
 - Results: narrow client writes or callable.

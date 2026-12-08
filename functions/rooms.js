@@ -3,6 +3,7 @@
 //           wnListRooms -> { rooms: [summary] }
 //           wnGetRoom { roomId } -> { room, players }      (a closed room needs the Hub pass: History)
 //           wnCloseRoom { roomId } -> { ok }
+//           wnDeleteRoom { roomId } -> { ok }               (the room with its players, nickname locks and code)
 // Student (anonymous): wnJoinRoom { code, nickname } -> { roomId, nickname }
 //           wnPlayRoom { roomId } -> { room, me, classGoal }      (classGoal: the class total only, or null)
 //           wnSubmitResult { roomId, index, result } -> { best, path, classGoal }
@@ -116,6 +117,15 @@ export async function closeRoom(req) {
   return { ok: true };
 }
 
+// The teacher deletes a room (open or closed) for good: the room, its players and nickname locks, and its code.
+// No Hub pass needed: a teacher may always delete their own data (GDPR).
+export async function deleteOwnRoom(req) {
+  const uid = teacher(req);
+  const snap = await ownRoom(uid, idOf(req.data?.roomId));
+  await deleteRoom(snap.ref, snap.get('code'));
+  return { ok: true };
+}
+
 // ---------------------------------------------------------------------------------------------------
 // students (anonymous accounts; a signed-in teacher may join too, to try a room)
 
@@ -185,8 +195,9 @@ export async function submitResult(req) {
 }
 
 // ---------------------------------------------------------------------------------------------------
-// daily clean-up (F5): close rooms past their 7 days; delete closed rooms RETENTION_DAYS after closing when the
-// owner has no Hub pass (with a Hub pass they are the History and stay). Single-field queries only (no index).
+// daily clean-up (F5): close rooms past their 7 days; delete closed rooms RETENTION_DAYS (30) after closing when
+// the owner has no Hub pass, PASS_RETENTION_DAYS (365) after closing with a Hub pass (the History has an upper
+// limit too, 2026-12-08). Single-field queries only (no index).
 
 async function deleteRoom(ref, code) {
   const codeRef = fs().collection(CODES).doc(code);

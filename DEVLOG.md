@@ -670,3 +670,24 @@ Checked at 375 and 320 px with "46 credits", "∞ credits" and "Unlimited credit
 the tip bubble stays on screen.
 Live on 2026-12-02 (approved by András): `main` fast-forwarded to `98ea299`; live `teacher.js` has `helpTip` and the
 ∞ label (the old long text is gone), live `app.css` the tip and the phone header rules.
+
+## Retention: delete a room, 12-month limit with the Hub pass (2026-12-08)
+
+GDPR gap: closed rooms of Hub pass teachers were kept with no deadline, and a teacher could not delete a room, while
+the Hub's Privacy Policy says they are kept "until they delete them or their account". Now:
+- `wnDeleteRoom { roomId }` (`functions/rooms.js` `deleteOwnRoom`): owner only (`ownRoom`), no Hub pass needed;
+  the room with its `players` and `names` (`recursiveDelete`) and its `wnCodes` doc go for good.
+- `cleanupAction`: with a Hub pass a closed room goes `PASS_RETENTION_DAYS` (365) after closing (without: 30, as
+  before). Same daily query, so still no index.
+- Teacher page: a closed room's view has "Delete room" (confirm, then back to Results with "Room deleted.") where
+  "Closed" stood; the Results title (Hub pass) has a "?" tip with the 12-month limit.
+
+## Verification (retention)
+
+`npm test` 79 pass (the retention test now covers the 12-month limit). `npm run test:emulator` 19 checks pass (new:
+with the Hub pass a closed room stays at 364 days and goes at 366; delete room: another teacher and a student are
+refused, a bad id is refused, the owner's delete removes the room, players, nickname locks and code, a second delete
+says the room does not exist).
+**Not verified**: the button in a browser. Not committed, not deployed. **Going live needs**
+`firebase deploy --only functions:wordnerd` (the callable and the clean-up), then `main`. No rules change (only
+functions touch `wnRooms`).

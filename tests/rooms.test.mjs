@@ -124,14 +124,18 @@ test('word stats: first-try misses per word, counted once per student, hardest f
   assert.deepEqual(wordStats(room, []), { played: 0, words: [] });
 });
 
-test('retention: expired open rooms close; closed rooms go after 30 days without a Hub pass', async () => {
-  const { cleanupAction, RETENTION_MS } = await import('../engines/rooms/rooms.js');
+test('retention: expired open rooms close; closed rooms go after 30 days without a Hub pass, 12 months with one', async () => {
+  const { cleanupAction, RETENTION_MS, PASS_RETENTION_MS, PASS_RETENTION_DAYS } = await import('../engines/rooms/rooms.js');
   const now = 1_000_000_000_000;
   assert.equal(cleanupAction({ status: 'open', expiresAt: now + 1 }, now, false), null);
   assert.equal(cleanupAction({ status: 'open', expiresAt: now }, now, true), 'expire');
   assert.equal(cleanupAction({ status: 'closed', closedAt: now - RETENTION_MS, expiresAt: now }, now, false), null);
   assert.equal(cleanupAction({ status: 'closed', closedAt: now - RETENTION_MS - 1, expiresAt: now }, now, false), 'delete');
   assert.equal(cleanupAction({ status: 'closed', closedAt: now - RETENTION_MS - 1, expiresAt: now }, now, true), null); // Hub pass: kept
+  assert.equal(PASS_RETENTION_DAYS, 365);
+  assert.equal(cleanupAction({ status: 'closed', closedAt: now - PASS_RETENTION_MS, expiresAt: now }, now, true), null); // Hub pass: 12 months
+  assert.equal(cleanupAction({ status: 'closed', closedAt: now - PASS_RETENTION_MS - 1, expiresAt: now }, now, true), 'delete'); // then gone
+  assert.equal(cleanupAction({ status: 'closed', expiresAt: now - PASS_RETENTION_MS - 1 }, now, true), 'delete');
   assert.equal(cleanupAction({ status: 'closed', expiresAt: now - RETENTION_MS - 1 }, now, false), 'delete'); // no closedAt: expiry counts
 });
 

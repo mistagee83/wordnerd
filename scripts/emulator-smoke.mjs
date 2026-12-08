@@ -245,7 +245,7 @@ const expiredRoom = await getDoc(`wnRooms/${room2.roomId}`);
 assert.equal(expiredRoom.status, 'closed');
 assert.equal(expiredRoom.closedAt, expiredRoom.expiresAt);
 assert.equal((await getDoc(`wnCodes/${room2.code}`)).open, false);
-// with the Hub pass nothing is deleted, however old
+// with the Hub pass closed rooms stay for 12 months
 assert.deepEqual((await call(teacher.token, { now: t0 + 100 * DAY }, 'wnDevCleanup')).result, { expired: 0, deleted: 0 });
 // without it: the first room (closed at t0) goes at +36 days, the expired one (closed at +7 days) stays
 await setDoc(`users/${teacher.uid}`, { email: 'teacher@example.com', credits: { purchased: 10, purchasedExpiresAt: future } });
@@ -257,6 +257,30 @@ assert.equal(await getDoc(`wnCodes/${code}`), null);
 assert.equal((await getDoc(`wnRooms/${room2.roomId}`)).status, 'closed');
 assert.equal((await call(teacher.token, { roomId }, 'wnGetRoom')).reason, 'room');
 ok('clean-up: an expired room closes (code freed); with the Hub pass closed rooms stay; without it they go 30 days after closing, with players, names and code');
+
+// with the Hub pass again: the expired room (closed at +7 days) goes 365 days after closing, not before
+await setDoc(`users/${teacher.uid}`, { email: 'teacher@example.com', entitlements: { all: { status: 'active', source: 'admin', tier: 'hub' } }, credits: { purchased: 10, purchasedExpiresAt: future } });
+assert.deepEqual((await call(teacher.token, { now: t0 + 371 * DAY }, 'wnDevCleanup')).result, { expired: 0, deleted: 0 });
+assert.deepEqual((await call(teacher.token, { now: t0 + 373 * DAY }, 'wnDevCleanup')).result, { expired: 0, deleted: 1 });
+assert.equal(await getDoc(`wnRooms/${room2.roomId}`), null);
+assert.deepEqual(await listDocs(`wnRooms/${room2.roomId}/players`), []);
+ok('clean-up with the Hub pass: a closed room goes 12 months after closing');
+
+// 16. the teacher deletes a room: only their own; the room, its players, nickname locks and code go
+const room3 = (await call(teacher.token, { listId, games: games.slice(0, 2), title: 'Delete test' }, 'wnCreateRoom')).result;
+await call(kid2.token, { code: room3.code, nickname: 'Eve' }, 'wnJoinRoom');
+assert.equal((await call(other.token, { roomId: room3.roomId }, 'wnDeleteRoom')).reason, 'room');
+assert.equal((await call(kid2.token, { roomId: room3.roomId }, 'wnDeleteRoom')).reason, 'teacher-only');
+assert.equal((await call(teacher.token, { roomId: 'bad id' }, 'wnDeleteRoom')).reason, 'roomId');
+assert.notEqual(await getDoc(`wnRooms/${room3.roomId}`), null);
+assert.deepEqual((await call(teacher.token, { roomId: room3.roomId }, 'wnCloseRoom')).result, { ok: true });
+assert.deepEqual((await call(teacher.token, { roomId: room3.roomId }, 'wnDeleteRoom')).result, { ok: true });
+assert.equal(await getDoc(`wnRooms/${room3.roomId}`), null);
+assert.deepEqual(await listDocs(`wnRooms/${room3.roomId}/players`), []);
+assert.deepEqual(await listDocs(`wnRooms/${room3.roomId}/names`), []);
+assert.equal(await getDoc(`wnCodes/${room3.code}`), null);
+assert.equal((await call(teacher.token, { roomId: room3.roomId }, 'wnDeleteRoom')).reason, 'room');
+ok('delete room: owner only; the room goes with its players, nickname locks and code');
 
 assert.deepEqual((await call(teacher.token, { id: listId }, 'wnDeleteList')).result, { ok: true });
 assert.equal(await getDoc(`wnLists/${listId}`), null);
