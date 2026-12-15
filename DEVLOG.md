@@ -691,3 +691,16 @@ says the room does not exist).
 **Not verified**: the button in a browser. Not committed, not deployed. **Going live needs**
 `firebase deploy --only functions:wordnerd` (the callable and the clean-up), then `main`. No rules change (only
 functions touch `wnRooms`).
+
+## Challenge Sheet connection (2026-12-15, Challenge Sheet SPEC 7.3)
+
+- `engines/hub/cs-report.js`: copy of the Hub's `shared/cs-report.js` (in the `sync-hub` list).
+- `wnJoinRoom { csToken }`: an open token for WordNerd and this room is kept on the player
+  (`players/{uid}.csToken`), also on a rejoin. `wnSubmitResult { csToken }`: the token can also arrive here
+  (a student who was already in the room); when every game of the room has a result, `reportResult({ done: true,
+  percent: 100 })` once (`csReported`). A wrong token changes nothing.
+- Play page: `?cs=` is kept per code in localStorage (the URL is cleaned), `?nick=` fills in the nickname.
+
+**Checked:** `npm test` 79/79, syntax; the whole chain (token -> result -> XP) in Challenge Sheet's emulator
+smoke test with the shared module. Not run end to end in WordNerd's own emulator.
+**Deploy:** on `dev` only; `main` and `functions:wordnerd` need András's approval.

@@ -43,10 +43,18 @@ const store = {
 };
 
 const params = new URLSearchParams(location.search);
+// Challenge Sheet: ?cs=<token> connects this room to a challenge (kept for the code, the URL is cleaned below);
+// ?nick= fills in the nickname.
+const csStore = {
+  get(code) { try { return localStorage.getItem(`wn.cs.${code}`); } catch { return null; } },
+  set(code, t) { try { localStorage.setItem(`wn.cs.${code}`, t); } catch { /* private mode */ } },
+};
+if (/^[A-Za-z0-9_-]{43}$/.test(params.get('cs') ?? '') && normalizeCode(params.get('code'))) csStore.set(normalizeCode(params.get('code')), params.get('cs'));
+const csFor = (code) => { const t = csStore.get(code); return t ? { csToken: t } : {}; };
 const S = {
   view: 'loading', // loading | join | path | game
   code: normalizeCode(params.get('code')) ?? store.last() ?? '',
-  nickname: '',
+  nickname: (params.get('nick') ?? '').slice(0, 40),
   error: '',
   busy: false,
   room: null, // { id, title, listSnapshot, games, seed, status }
@@ -132,7 +140,7 @@ async function join(e) {
   S.busy = true; S.error = ''; render();
   try {
     await ensureUser();
-    const res = await fb.call('wnJoinRoom', { code, nickname: nick.nickname });
+    const res = await fb.call('wnJoinRoom', { code, nickname: nick.nickname, ...csFor(code) });
     store.set(code, res.roomId);
     S.code = code;
     await openRoom(res.roomId);
@@ -291,7 +299,7 @@ async function finish(index, r) {
   S.game.finished = { sending: true };
   renderFinish();
   try {
-    const res = await fb.call('wnSubmitResult', { roomId: S.room.id, index, result: { ...r, timeMs } });
+    const res = await fb.call('wnSubmitResult', { roomId: S.room.id, index, result: { ...r, timeMs }, ...csFor(normalizeCode(S.code)) });
     S.me.results[index] = res.best;
     S.me.path = res.path;
     S.classGoal = res.classGoal ?? S.classGoal;

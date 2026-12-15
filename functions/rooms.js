@@ -8,6 +8,7 @@
 //           wnPlayRoom { roomId } -> { room, me, classGoal }      (classGoal: the class total only, or null)
 //           wnSubmitResult { roomId, index, result } -> { best, path, classGoal }
 import { randomBytes } from 'node:crypto';
+import { rememberToken, reportResult } from './engines/hub/cs-report.js';
 import { FieldValue } from 'firebase-admin/firestore';
 import { fs, fail, caller, teacher } from './common.js';
 import { APP } from './config.js';
@@ -138,18 +139,24 @@ export async function joinRoom(req) {
   const codeSnap = await fs().collection(CODES).doc(code).get();
   if (!codeSnap.exists) fail('not-found', 'code');
   const roomId = codeSnap.get('roomId');
+  // Challenge Sheet (its SPEC 7.3): a student who came from a challenge sheet brings a token; the player keeps it
+  // and the room reports "done" once every game has a result. A wrong token changes nothing.
+  const csToken = req.data?.csToken ? await rememberToken(fs(), req.data.csToken, 'wordnerd', roomId) : null;
   return fs().runTransaction(async (tx) => {
     const ref = roomRef(roomId);
     const room = await tx.get(ref);
     if (!room.exists || !isOpen(room.data(), now)) fail('failed-precondition', 'room-closed');
     const playerRef = ref.collection('players').doc(uid);
     const me = await tx.get(playerRef);
-    if (me.exists) return { roomId, nickname: me.get('nickname'), rejoined: true }; // same device: back in
+    if (me.exists) { // same device: back in
+      if (csToken && !me.get('csToken')) tx.update(playerRef, { csToken });
+      return { roomId, nickname: me.get('nickname'), rejoined: true };
+    }
     if ((room.get('playerCount') ?? 0) >= ROOM_LIMITS.maxPlayers) fail('resource-exhausted', 'room-full');
     const nameRef = ref.collection('names').doc(nick.key);
     if ((await tx.get(nameRef)).exists) fail('already-exists', 'nickname-taken');
     tx.set(nameRef, { uid });
-    tx.set(playerRef, { nickname: nick.nickname, key: nick.key, joinedAt: now, results: {} });
+    tx.set(playerRef, { nickname: nick.nickname, key: nick.key, joinedAt: now, results: {}, ...(csToken ? { csToken } : {}) });
     tx.update(ref, { playerCount: FieldValue.increment(1) });
     return { roomId, nickname: nick.nickname, rejoined: false };
   });
@@ -173,7 +180,9 @@ export async function submitResult(req) {
   const id = idOf(req.data?.roomId);
   const index = Number(req.data?.index);
   const now = Date.now();
-  return fs().runTransaction(async (tx) => {
+  const csToken = req.data?.csToken ? await rememberToken(fs(), req.data.csToken, 'wordnerd', id) : null;
+  let report = null; // Challenge Sheet: "done" once, when every game of the room has a result
+  const out = await fs().runTransaction(async (tx) => {
     const ref = roomRef(id);
     const playerRef = ref.collection('players').doc(uid);
     const [room, me] = await Promise.all([tx.get(ref), tx.get(playerRef)]);
@@ -186,12 +195,19 @@ export async function submitResult(req) {
     const prev = results[index];
     results[index] = mergeResult(prev, check.result, now);
     tx.update(playerRef, { [`results.${index}`]: results[index] });
+    const token = me.get('csToken') ?? csToken;
+    if (token && !me.get('csReported') && r.games.every((_, i) => results[i])) {
+      tx.update(playerRef, { csToken: token, csReported: true });
+      report = token;
+    }
     // the class total counts each student's best per game once: only an improvement is added
     const delta = r.classGoal ? classStarsDelta(prev, results[index]) : 0;
     if (delta) tx.update(ref, { classStars: FieldValue.increment(delta) });
     const classGoal = classProgress({ ...r, classStars: (r.classStars ?? 0) + delta });
     return { stars: check.result.stars, best: results[index], path: pathSummary(r, results), classGoal };
   });
+  if (report) await reportResult(fs(), report, { done: true, percent: 100 });
+  return out;
 }
 
 // ---------------------------------------------------------------------------------------------------
